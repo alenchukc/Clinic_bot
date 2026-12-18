@@ -3,6 +3,7 @@ TELEGRAM = "telegram"
 INSTAGRAM = "instagram"
 
 PREFIXES = {"tg:": TELEGRAM, "ig:": INSTAGRAM}
+LABELS = {WHATSAPP: "WhatsApp", TELEGRAM: "Telegram", INSTAGRAM: "Instagram"}
 
 
 def channel_of(chat_id: str) -> str:

@@ -2,7 +2,7 @@ import json
 import re
 from datetime import date, datetime, time, timedelta
 
-from .channels import WHATSAPP, channel_of
+from .channels import LABELS, TELEGRAM, WHATSAPP, channel_of
 from .clinic import DAY_NAMES, WEEKDAYS, Clinic
 from .db import Database, SlotTakenError
 from .notifier import TelegramNotifier
@@ -150,6 +150,22 @@ class ClinicTools:
             raise ToolError("Please provide the patient's real name (2-60 letters).")
         return name
 
+    def _client_info(self) -> str:
+        client = self.db.get_client(self.chat_id)
+        user_id = self.chat_id.split(":", 1)[-1]
+        if self.channel == WHATSAPP:
+            parts = [phone_from_chat_id(self.chat_id)]
+        elif self.channel == TELEGRAM:
+            username = client.username if client else ""
+            parts = [f"@{username} (https://t.me/{username})" if username else f"tg://user?id={user_id}"]
+        else:
+            parts = [f"Instagram user id {user_id}"]
+        if client and client.phone and client.phone not in parts:
+            parts.append(client.phone)
+        if client and client.name:
+            parts.append(client.name)
+        return f"Channel: {LABELS[self.channel]}\nContact: {', '.join(parts)}"
+
     def _clean_phone(self, value: str | None) -> str:
         if not value:
             if self.channel == WHATSAPP:
@@ -206,7 +222,7 @@ class ClinicTools:
             f"New booking #{appointment_id}\n"
             f"Service: {service.name} ({service.price})\n"
             f"When: {start:%a %d %b %Y, %H:%M}-{end:%H:%M}\n"
-            f"Patient: {name}\nPhone: {phone_number}\nWhatsApp: {phone_from_chat_id(self.chat_id)}"
+            f"Patient: {name}\nPhone: {phone_number}\n{self._client_info()}"
         )
         return {
             "appointment_id": appointment_id,
@@ -243,14 +259,14 @@ class ClinicTools:
         self.notifier.send(
             f"Booking #{appointment.id} CANCELLED by the client\n"
             f"When: {appointment.start_at:%a %d %b %Y, %H:%M}\nPatient: {appointment.patient_name}\n"
-            f"Phone: {appointment.phone}"
+            f"Phone: {appointment.phone}\n{self._client_info()}"
         )
         return {"cancelled_appointment_id": appointment.id}
 
     def handoff_to_human(self, reason: str) -> dict:
         reason = " ".join(str(reason).split())[:500]
         self.notifier.send(
-            f"Client needs a staff member\nWhatsApp: {phone_from_chat_id(self.chat_id)}\nReason: {reason}"
+            f"Client needs a staff member\n{self._client_info()}\nReason: {reason}"
         )
         return {"handed_off": True}
 
