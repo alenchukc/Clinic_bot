@@ -34,6 +34,14 @@ class Settings:
     telegram_client_bot_token: str = ""
     telegram_webhook_secret: str = ""
 
+    crm_provider: str = "none"
+    crm_timeout: float = 10
+    crm_webhook_url: str = ""
+    crm_webhook_secret: str = ""
+    crm_bitrix24_webhook_url: str = ""
+    crm_bitrix24_stage_booked: str = ""
+    crm_bitrix24_stage_cancelled: str = "LOSE"
+
     db_path: str = "clinicbot.db"
     clinic_file: str = "data/clinic.json"
     timezone: str = "Asia/Almaty"
@@ -68,6 +76,13 @@ def get_settings() -> Settings:
         telegram_chat_id=env("TELEGRAM_CHAT_ID", ""),
         telegram_client_bot_token=env("TELEGRAM_CLIENT_BOT_TOKEN", ""),
         telegram_webhook_secret=env("TELEGRAM_WEBHOOK_SECRET", ""),
+        crm_provider=env("CRM_PROVIDER", "none"),
+        crm_timeout=float(env("CRM_TIMEOUT", "10")),
+        crm_webhook_url=env("CRM_WEBHOOK_URL", ""),
+        crm_webhook_secret=env("CRM_WEBHOOK_SECRET", ""),
+        crm_bitrix24_webhook_url=env("CRM_BITRIX24_WEBHOOK_URL", ""),
+        crm_bitrix24_stage_booked=env("CRM_BITRIX24_STAGE_BOOKED", ""),
+        crm_bitrix24_stage_cancelled=env("CRM_BITRIX24_STAGE_CANCELLED", "LOSE"),
         db_path=env("DB_PATH", "clinicbot.db"),
         clinic_file=env("CLINIC_FILE", "data/clinic.json"),
         timezone=env("CLINIC_TIMEZONE", "Asia/Almaty"),
