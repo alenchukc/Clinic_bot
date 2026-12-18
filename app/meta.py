@@ -40,6 +40,14 @@ def verify_signature(body: bytes, header_value: str | None, app_secret: str) -> 
     return hmac.compare_digest((header_value or "").encode(), expected.encode())
 
 
+def verify_webhook(mode: str, token: str, challenge: str, verify_token: str) -> str | None:
+    if mode != "subscribe" or not verify_token:
+        return None
+    if not hmac.compare_digest(token.encode(), verify_token.encode()):
+        return None
+    return challenge
+
+
 class MetaClient:
     def __init__(self, access_token: str, phone_number_id: str, graph_version: str = "v23.0"):
         self._url = f"https://graph.facebook.com/{graph_version}/{phone_number_id}/messages"

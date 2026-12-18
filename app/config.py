@@ -23,6 +23,12 @@ class Settings:
     meta_verify_token: str = ""
     meta_graph_version: str = "v23.0"
 
+    instagram_access_token: str = ""
+    instagram_account_id: str = ""
+    instagram_app_secret: str = ""
+    instagram_verify_token: str = ""
+    instagram_graph_version: str = "v23.0"
+
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
     telegram_client_bot_token: str = ""
@@ -53,6 +59,11 @@ def get_settings() -> Settings:
         meta_app_secret=env("META_APP_SECRET", ""),
         meta_verify_token=env("META_VERIFY_TOKEN", ""),
         meta_graph_version=env("META_GRAPH_VERSION", "v23.0"),
+        instagram_access_token=env("INSTAGRAM_ACCESS_TOKEN", ""),
+        instagram_account_id=env("INSTAGRAM_ACCOUNT_ID", ""),
+        instagram_app_secret=env("INSTAGRAM_APP_SECRET", ""),
+        instagram_verify_token=env("INSTAGRAM_VERIFY_TOKEN", ""),
+        instagram_graph_version=env("INSTAGRAM_GRAPH_VERSION", "v23.0"),
         telegram_bot_token=env("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=env("TELEGRAM_CHAT_ID", ""),
         telegram_client_bot_token=env("TELEGRAM_CLIENT_BOT_TOKEN", ""),

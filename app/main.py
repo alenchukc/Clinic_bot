@@ -1,4 +1,3 @@
-import hmac
 import json
 import logging
 from datetime import datetime
@@ -12,8 +11,8 @@ from .agent import ClinicAgent
 from .clinic import Clinic
 from .config import Settings, get_settings
 from .db import Database
-from . import meta, telegram_channel
-from .channels import TELEGRAM
+from . import instagram, meta, telegram_channel
+from .channels import INSTAGRAM, TELEGRAM
 from .llm import OpenAICompatibleLLM
 from .notifier import TelegramNotifier
 from .whatsapp import GreenApiClient, IncomingMessage, is_authorized, parse_incoming
@@ -51,6 +50,7 @@ def create_app(
     settings: Settings | None = None, db: Database | None = None,
     agent: ClinicAgent | None = None, greenapi_sender: Sender | None = None,
     meta_sender: Sender | None = None, telegram_sender: TelegramSender | None = None,
+    instagram_sender: Sender | None = None,
     clinic: Clinic | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -64,6 +64,9 @@ def create_app(
     )
 
     telegram_sender = telegram_sender or telegram_channel.TelegramChannelClient(settings.telegram_client_token)
+    instagram_sender = instagram_sender or instagram.InstagramClient(
+        settings.instagram_access_token, settings.instagram_account_id, settings.instagram_graph_version
+    )
     clinic = clinic or Clinic.from_file(settings.clinic_file)
 
     app = FastAPI(title="ClinicBot", version="1.1")
@@ -74,6 +77,10 @@ def create_app(
             sender.send_message(message.chat_id, answer)
         except Exception:
             log.exception("Could not send WhatsApp reply to %s", message.chat_id)
+
+    def handle_instagram(message: IncomingMessage) -> None:
+        db.upsert_client(message.chat_id, INSTAGRAM)
+        handle(message, instagram_sender)
 
     def handle_telegram(message: telegram_channel.TelegramMessage) -> None:
         chat_id = message.chat_id
@@ -123,10 +130,10 @@ def create_app(
         token: str = Query(default="", alias="hub.verify_token"),
         challenge: str = Query(default="", alias="hub.challenge"),
     ) -> str:
-        expected = settings.meta_verify_token
-        if mode != "subscribe" or not expected or not hmac.compare_digest(token.encode(), expected.encode()):
+        result = meta.verify_webhook(mode, token, challenge, settings.meta_verify_token)
+        if result is None:
             raise HTTPException(status_code=403, detail="Verification failed")
-        return challenge
+        return result
 
     @app.post("/webhook/meta")
     async def meta_webhook(
@@ -145,6 +152,36 @@ def create_app(
         for message in messages:
             if db.mark_processed(message.id_message):
                 background.add_task(handle, message, meta_sender)
+        return {"ok": True}
+
+    @app.get("/webhook/instagram", response_class=PlainTextResponse)
+    def instagram_verify(
+        mode: str = Query(default="", alias="hub.mode"),
+        token: str = Query(default="", alias="hub.verify_token"),
+        challenge: str = Query(default="", alias="hub.challenge"),
+    ) -> str:
+        result = meta.verify_webhook(mode, token, challenge, settings.instagram_verify_token)
+        if result is None:
+            raise HTTPException(status_code=403, detail="Verification failed")
+        return result
+
+    @app.post("/webhook/instagram")
+    async def instagram_webhook(
+        request: Request, background: BackgroundTasks,
+        signature: str | None = Header(default=None, alias="X-Hub-Signature-256"),
+    ) -> dict:
+        body = await request.body()
+        if not meta.verify_signature(body, signature, settings.instagram_app_secret):
+            raise HTTPException(status_code=401, detail="Invalid signature")
+        try:
+            payload = json.loads(body)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Body must be JSON")
+
+        messages = instagram.parse_incoming(payload) if isinstance(payload, dict) else []
+        for message in messages:
+            if db.mark_processed(f"{instagram.PREFIX}{message.id_message}"):
+                background.add_task(handle_instagram, message)
         return {"ok": True}
 
     @app.post("/webhook/telegram")

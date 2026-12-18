@@ -126,7 +126,9 @@ tests/
 
 - One treatment room, appointments can't overlap
 - Text messages only
-- With the Meta API the bot can send free text only within 24 hours after the client's last message.
-  It always answers incoming messages, so this matters only for messages sent later, such as reminders.
+- With the Meta WhatsApp API and Instagram the bot can reply only within 24 hours after the client's
+  last message. It always answers incoming messages, so this matters only for messages sent later,
+  such as reminders.
+- Instagram messages are limited to 1000 bytes in UTF-8, so longer replies are sent as several messages.
 - If `GREENAPI_WEBHOOK_TOKEN` or `META_APP_SECRET` is empty, webhooks are accepted without a check.
   Leave them empty only for local testing.
