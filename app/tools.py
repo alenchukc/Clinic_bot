@@ -2,6 +2,7 @@ import json
 import re
 from datetime import date, datetime, time, timedelta
 
+from .channels import WHATSAPP, channel_of
 from .clinic import DAY_NAMES, WEEKDAYS, Clinic
 from .db import Database, SlotTakenError
 from .notifier import TelegramNotifier
@@ -36,7 +37,10 @@ TOOL_SPECS = [
                     "patient_name": {"type": "string"},
                     "phone": {
                         "type": "string",
-                        "description": "Only if the client gave a different number than their WhatsApp",
+                        "description": (
+                            "Client's phone number. Required in Telegram and Instagram unless already known. "
+                            "In WhatsApp only if the client gave a different number than their WhatsApp."
+                        ),
                     },
                 },
                 "required": ["service_id", "date", "time", "patient_name"],
@@ -96,6 +100,7 @@ class ClinicTools:
         self.db = db
         self.notifier = notifier
         self.chat_id = chat_id
+        self.channel = channel_of(chat_id)
         self.now = now
         self._handlers = {
             "find_free_slots": self.find_free_slots,
@@ -147,7 +152,12 @@ class ClinicTools:
 
     def _clean_phone(self, value: str | None) -> str:
         if not value:
-            return phone_from_chat_id(self.chat_id)
+            if self.channel == WHATSAPP:
+                return phone_from_chat_id(self.chat_id)
+            client = self.db.get_client(self.chat_id)
+            if client and client.phone:
+                return client.phone
+            raise ToolError("Phone number is required. Ask the client for their phone number first.")
         digits = re.sub(r"\D", "", str(value))
         if not 10 <= len(digits) <= 15:
             raise ToolError("Phone number looks invalid.")
@@ -189,6 +199,8 @@ class ClinicTools:
             appointment_id = self.db.create_appointment(self.chat_id, name, phone_number, service.id, start, end)
         except SlotTakenError as e:
             raise ToolError(str(e))
+        if self.channel != WHATSAPP:
+            self.db.upsert_client(self.chat_id, self.channel, phone=phone_number)
 
         self.notifier.send(
             f"New booking #{appointment_id}\n"

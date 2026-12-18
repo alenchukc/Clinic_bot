@@ -30,13 +30,33 @@ CREATE TABLE IF NOT EXISTS processed_webhooks (
     id_message TEXT PRIMARY KEY,
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS clients (
+    chat_id    TEXT PRIMARY KEY,
+    channel    TEXT NOT NULL,
+    name       TEXT NOT NULL DEFAULT '',
+    username   TEXT NOT NULL DEFAULT '',
+    phone      TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+);
 """
+
+CLIENT_FIELDS = ("name", "username", "phone")
 
 ISO = "%Y-%m-%dT%H:%M"
 
 
 class SlotTakenError(Exception):
     pass
+
+
+@dataclass
+class Client:
+    chat_id: str
+    channel: str
+    name: str
+    username: str
+    phone: str
 
 
 @dataclass
@@ -131,6 +151,26 @@ class Database:
                 (chat_id, limit),
             ).fetchall()
         return [{"role": r["role"], "content": r["content"]} for r in reversed(rows)]
+
+    def get_client(self, chat_id: str) -> Client | None:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM clients WHERE chat_id = ?", (chat_id,)).fetchone()
+        if row is None:
+            return None
+        return Client(row["chat_id"], row["channel"], row["name"], row["username"], row["phone"])
+
+    def upsert_client(self, chat_id: str, channel: str, **fields: str | None) -> None:
+        values = {k: v for k, v in fields.items() if k in CLIENT_FIELDS and v is not None}
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO clients (chat_id, channel, updated_at) VALUES (?, ?, ?)",
+                (chat_id, channel, _utcnow()),
+            )
+            for key, value in values.items():
+                self._conn.execute(
+                    f"UPDATE clients SET {key} = ?, updated_at = ? WHERE chat_id = ?",
+                    (value, _utcnow(), chat_id),
+                )
 
     def mark_processed(self, id_message: str) -> bool:
         with self._lock, self._conn:

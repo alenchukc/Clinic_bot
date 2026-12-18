@@ -33,6 +33,10 @@ class Clinic:
         self.step = timedelta(minutes=int(data.get("slot_step_minutes", 30)))
         self.horizon_days: int = int(data.get("booking_horizon_days", 30))
         self.faq: list[dict] = data.get("faq", [])
+        self.greeting: str = data.get("greeting") or (
+            f"Hello! This is {self.name}. I can tell you about our services and prices, "
+            f"book an appointment or cancel one. Just write what you need."
+        )
         self.services: dict[str, Service] = {
             s["id"]: Service(**s) for s in data["services"]
         }

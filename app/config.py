@@ -25,11 +25,17 @@ class Settings:
 
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
+    telegram_client_bot_token: str = ""
+    telegram_webhook_secret: str = ""
 
     db_path: str = "clinicbot.db"
     clinic_file: str = "data/clinic.json"
     timezone: str = "Asia/Almaty"
     history_limit: int = 12
+
+    @property
+    def telegram_client_token(self) -> str:
+        return self.telegram_client_bot_token or self.telegram_bot_token
 
 
 def get_settings() -> Settings:
@@ -49,6 +55,8 @@ def get_settings() -> Settings:
         meta_graph_version=env("META_GRAPH_VERSION", "v23.0"),
         telegram_bot_token=env("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=env("TELEGRAM_CHAT_ID", ""),
+        telegram_client_bot_token=env("TELEGRAM_CLIENT_BOT_TOKEN", ""),
+        telegram_webhook_secret=env("TELEGRAM_WEBHOOK_SECRET", ""),
         db_path=env("DB_PATH", "clinicbot.db"),
         clinic_file=env("CLINIC_FILE", "data/clinic.json"),
         timezone=env("CLINIC_TIMEZONE", "Asia/Almaty"),
