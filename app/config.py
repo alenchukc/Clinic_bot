@@ -17,6 +17,12 @@ class Settings:
     greenapi_token: str = ""
     greenapi_webhook_token: str = ""
 
+    meta_access_token: str = ""
+    meta_phone_number_id: str = ""
+    meta_app_secret: str = ""
+    meta_verify_token: str = ""
+    meta_graph_version: str = "v23.0"
+
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
 
@@ -36,6 +42,11 @@ def get_settings() -> Settings:
         greenapi_instance_id=env("GREENAPI_INSTANCE_ID", ""),
         greenapi_token=env("GREENAPI_TOKEN", ""),
         greenapi_webhook_token=env("GREENAPI_WEBHOOK_TOKEN", ""),
+        meta_access_token=env("META_ACCESS_TOKEN", ""),
+        meta_phone_number_id=env("META_PHONE_NUMBER_ID", ""),
+        meta_app_secret=env("META_APP_SECRET", ""),
+        meta_verify_token=env("META_VERIFY_TOKEN", ""),
+        meta_graph_version=env("META_GRAPH_VERSION", "v23.0"),
         telegram_bot_token=env("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=env("TELEGRAM_CHAT_ID", ""),
         db_path=env("DB_PATH", "clinicbot.db"),

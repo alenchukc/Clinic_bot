@@ -29,7 +29,7 @@ class FakeSender:
 
 def make_client(db, token="secret"):
     sender = FakeSender()
-    app = create_app(Settings(greenapi_webhook_token=token), db=db, agent=EchoAgent(), sender=sender)
+    app = create_app(Settings(greenapi_webhook_token=token), db=db, agent=EchoAgent(), greenapi_sender=sender)
     return TestClient(app), sender
 
 
