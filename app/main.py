@@ -10,6 +10,8 @@ from fastapi.responses import PlainTextResponse
 from .agent import ClinicAgent
 from .clinic import Clinic
 from .config import Settings, get_settings
+from .crm import build_crm
+from .crm.service import CRMService
 from .db import Database
 from . import instagram, meta, telegram_channel
 from .channels import INSTAGRAM, TELEGRAM
@@ -43,6 +45,7 @@ def build_agent(settings: Settings, db: Database) -> ClinicAgent:
         notifier=TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id),
         now_fn=lambda: datetime.now(tz).replace(tzinfo=None, second=0, microsecond=0),
         history_limit=settings.history_limit,
+        crm=CRMService(build_crm(settings), db),
     )
 
 
@@ -91,7 +94,7 @@ def create_app(
         elif message.kind == telegram_channel.FOREIGN_CONTACT:
             answer = FOREIGN_CONTACT_ANSWER
         elif message.kind == telegram_channel.CONTACT:
-            db.upsert_client(chat_id, TELEGRAM, phone=message.phone)
+            db.upsert_client(chat_id, TELEGRAM, phone=message.phone, phone_verified=True)
             answer = agent.reply(chat_id, f"Client shared phone {message.phone}")
         else:
             answer = agent.reply(chat_id, message.text)

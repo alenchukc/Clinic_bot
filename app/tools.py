@@ -2,8 +2,9 @@ import json
 import re
 from datetime import date, datetime, time, timedelta
 
-from .channels import LABELS, TELEGRAM, WHATSAPP, channel_of
+from .channels import LABELS, TELEGRAM, WHATSAPP, channel_of, phone_from_chat_id
 from .clinic import DAY_NAMES, WEEKDAYS, Clinic
+from .crm.service import CRMService
 from .db import Database, SlotTakenError
 from .notifier import TelegramNotifier
 
@@ -82,23 +83,53 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_client_note",
+            "description": (
+                "Save a comment or wish of the current client to the clinic CRM, "
+                "for example a preferred doctor or time of day."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"text": {"type": "string", "description": "The note, up to 1000 characters"}},
+                "required": ["text"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_client_info",
+            "description": "Update the current client's name or phone number when the client asks for it.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "phone": {"type": "string"},
+                },
+            },
+        },
+    },
 ]
+
+MAX_NOTE = 1000
 
 
 class ToolError(Exception):
     pass
 
 
-def phone_from_chat_id(chat_id: str) -> str:
-    digits = chat_id.split("@")[0]
-    return f"+{digits}" if digits.isdigit() else digits
-
-
 class ClinicTools:
-    def __init__(self, clinic: Clinic, db: Database, notifier: TelegramNotifier, chat_id: str, now: datetime):
+    def __init__(
+        self, clinic: Clinic, db: Database, notifier: TelegramNotifier, chat_id: str, now: datetime,
+        crm: CRMService | None = None,
+    ):
         self.clinic = clinic
         self.db = db
         self.notifier = notifier
+        self.crm = crm or CRMService(None, db)
         self.chat_id = chat_id
         self.channel = channel_of(chat_id)
         self.now = now
@@ -108,6 +139,8 @@ class ClinicTools:
             "list_my_appointments": self.list_my_appointments,
             "cancel_appointment": self.cancel_appointment,
             "handoff_to_human": self.handoff_to_human,
+            "save_client_note": self.save_client_note,
+            "update_client_info": self.update_client_info,
         }
 
     def run(self, name: str, raw_arguments: str) -> str:
@@ -224,6 +257,7 @@ class ClinicTools:
             f"When: {start:%a %d %b %Y, %H:%M}-{end:%H:%M}\n"
             f"Patient: {name}\nPhone: {phone_number}\n{self._client_info()}"
         )
+        self.crm.booking_created(self.db.get_appointment(appointment_id), service.name, service.price)
         return {
             "appointment_id": appointment_id,
             "service": service.name,
@@ -261,6 +295,7 @@ class ClinicTools:
             f"When: {appointment.start_at:%a %d %b %Y, %H:%M}\nPatient: {appointment.patient_name}\n"
             f"Phone: {appointment.phone}\n{self._client_info()}"
         )
+        self.crm.booking_cancelled(appointment)
         return {"cancelled_appointment_id": appointment.id}
 
     def handoff_to_human(self, reason: str) -> dict:
@@ -268,7 +303,29 @@ class ClinicTools:
         self.notifier.send(
             f"Client needs a staff member\n{self._client_info()}\nReason: {reason}"
         )
+        self.crm.handoff(self.chat_id, reason)
         return {"handed_off": True}
+
+    def save_client_note(self, text: str) -> dict:
+        if not isinstance(text, str):
+            raise ToolError("text must be a string.")
+        note = " ".join(text.split())
+        if not note:
+            raise ToolError("The note is empty.")
+        if len(note) > MAX_NOTE:
+            raise ToolError(f"The note is too long, keep it under {MAX_NOTE} characters.")
+        self.crm.add_note(self.chat_id, note)
+        return {"saved": True}
+
+    def update_client_info(self, name: str | None = None, phone: str | None = None) -> dict:
+        if not name and not phone:
+            raise ToolError("Give a new name or a new phone number.")
+        clean_name = self._clean_name(name) if name else None
+        clean_phone = self._clean_phone(phone) if phone else None
+        self.db.upsert_client(self.chat_id, self.channel, name=clean_name, phone=clean_phone)
+        self.crm.contact_updated(self.chat_id)
+        updated = {"name": clean_name, "phone": clean_phone}
+        return {"updated": {k: v for k, v in updated.items() if v}}
 
 
 def _parse_time(value: str) -> time:

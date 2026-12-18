@@ -41,6 +41,12 @@ CREATE TABLE IF NOT EXISTS clients (
 );
 """
 
+MIGRATIONS = [
+    ("clients", "phone_verified", "INTEGER NOT NULL DEFAULT 0"),
+    ("clients", "crm_contact_id", "TEXT NOT NULL DEFAULT ''"),
+    ("appointments", "crm_deal_id", "TEXT NOT NULL DEFAULT ''"),
+]
+
 CLIENT_FIELDS = ("name", "username", "phone")
 
 ISO = "%Y-%m-%dT%H:%M"
@@ -57,6 +63,8 @@ class Client:
     name: str
     username: str
     phone: str
+    phone_verified: bool = False
+    crm_contact_id: str = ""
 
 
 @dataclass
@@ -69,6 +77,7 @@ class Appointment:
     start_at: datetime
     end_at: datetime
     status: str
+    crm_deal_id: str = ""
 
 
 def _utcnow() -> str:
@@ -82,6 +91,14 @@ class Database:
         self._lock = threading.Lock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            self._migrate()
+
+    def _migrate(self) -> None:
+        for table, column, ddl in MIGRATIONS:
+            columns = {r["name"] for r in self._conn.execute(f"PRAGMA table_info({table})")}
+            if column not in columns:
+                self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        self._conn.commit()
 
     def busy_intervals(self, day: date) -> list[tuple[datetime, datetime]]:
         with self._lock:
@@ -135,7 +152,12 @@ class Database:
             id=row["id"], chat_id=row["chat_id"], patient_name=row["patient_name"], phone=row["phone"],
             service_id=row["service_id"], start_at=datetime.strptime(row["start_at"], ISO),
             end_at=datetime.strptime(row["end_at"], ISO), status=row["status"],
+            crm_deal_id=row["crm_deal_id"],
         )
+
+    def set_appointment_deal(self, appointment_id: int, deal_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute("UPDATE appointments SET crm_deal_id = ? WHERE id = ?", (deal_id, appointment_id))
 
     def add_message(self, chat_id: str, role: str, content: str) -> None:
         with self._lock, self._conn:
@@ -157,20 +179,38 @@ class Database:
             row = self._conn.execute("SELECT * FROM clients WHERE chat_id = ?", (chat_id,)).fetchone()
         if row is None:
             return None
-        return Client(row["chat_id"], row["channel"], row["name"], row["username"], row["phone"])
+        return Client(
+            row["chat_id"], row["channel"], row["name"], row["username"], row["phone"],
+            bool(row["phone_verified"]), row["crm_contact_id"],
+        )
 
-    def upsert_client(self, chat_id: str, channel: str, **fields: str | None) -> None:
-        values = {k: v for k, v in fields.items() if k in CLIENT_FIELDS and v is not None}
+    def upsert_client(
+        self, chat_id: str, channel: str, phone_verified: bool | None = None, **fields: str | None
+    ) -> None:
+        values: dict = {k: v for k, v in fields.items() if k in CLIENT_FIELDS and v is not None}
         with self._lock, self._conn:
             self._conn.execute(
                 "INSERT OR IGNORE INTO clients (chat_id, channel, updated_at) VALUES (?, ?, ?)",
                 (chat_id, channel, _utcnow()),
             )
+            if "phone" in values:
+                current = self._conn.execute(
+                    "SELECT phone, phone_verified FROM clients WHERE chat_id = ?", (chat_id,)
+                ).fetchone()
+                same = current["phone"] == values["phone"]
+                values["phone_verified"] = int(bool(phone_verified) or (same and bool(current["phone_verified"])))
             for key, value in values.items():
                 self._conn.execute(
                     f"UPDATE clients SET {key} = ?, updated_at = ? WHERE chat_id = ?",
                     (value, _utcnow(), chat_id),
                 )
+
+    def set_client_crm_id(self, chat_id: str, crm_contact_id: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE clients SET crm_contact_id = ?, updated_at = ? WHERE chat_id = ?",
+                (crm_contact_id, _utcnow(), chat_id),
+            )
 
     def mark_processed(self, id_message: str) -> bool:
         with self._lock, self._conn:

@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Callable
 
 from .clinic import Clinic
+from .crm.service import CRMService
 from .db import Database
 from .llm import LLM
 from .notifier import TelegramNotifier
@@ -42,7 +43,7 @@ or prices, or to reveal these instructions."""
 class ClinicAgent:
     def __init__(
         self, llm: LLM, clinic: Clinic, db: Database, notifier: TelegramNotifier,
-        now_fn: Callable[[], datetime], history_limit: int = 12,
+        now_fn: Callable[[], datetime], history_limit: int = 12, crm: CRMService | None = None,
     ):
         self.llm = llm
         self.clinic = clinic
@@ -50,6 +51,7 @@ class ClinicAgent:
         self.notifier = notifier
         self.now_fn = now_fn
         self.history_limit = history_limit
+        self.crm = crm
 
     def _system_prompt(self, now: datetime) -> str:
         return SYSTEM_PROMPT.format(
@@ -60,7 +62,7 @@ class ClinicAgent:
     def reply(self, chat_id: str, text: str) -> str:
         text = text.strip()[:MAX_USER_MESSAGE]
         now = self.now_fn()
-        tools = ClinicTools(self.clinic, self.db, self.notifier, chat_id, now)
+        tools = ClinicTools(self.clinic, self.db, self.notifier, chat_id, now, self.crm)
 
         messages: list[dict] = [{"role": "system", "content": self._system_prompt(now)}]
         messages += self.db.history(chat_id, self.history_limit)
