@@ -2,8 +2,6 @@
 
 AI receptionist for a dental clinic in WhatsApp, Telegram and Instagram: answers questions, books appointments and syncs them to your CRM.
 
-> Demo video: coming soon
-
 ## Features
 
 - Answers questions about services, prices and working hours using only the clinic's own data
