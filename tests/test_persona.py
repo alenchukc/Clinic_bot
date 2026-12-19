@@ -1,10 +1,11 @@
 import json
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.agent import ClinicAgent, is_greeting_only
+from app.agent import ALREADY_GREETED, ClinicAgent, is_greeting_only
 from app.clinic import Clinic
 from app.config import Settings
 from app.llm import LLMReply
@@ -48,7 +49,7 @@ def test_first_question_gets_greeting_and_answer_in_one_message(clinic_ru, db, n
     answer = make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Здравствуйте, сколько стоит чистка?")
     assert answer == f"{clinic_ru.greeting}\n\nЧистка стоит 30 000 ₸. На какой день Вам удобно?"
     system_messages = [m["content"] for m in llm.calls[0] if m["role"] == "system"]
-    assert any("Не здоровайся и не представляйся снова" in m for m in system_messages)
+    assert any("The code has already put this greeting" in m for m in system_messages)
     assert db.history(CHAT, 10)[-1] == {"role": "assistant", "content": answer}
 
 
@@ -58,7 +59,7 @@ def test_second_message_has_no_greeting(clinic_ru, db, notifier):
     agent.reply(CHAT, "Сколько стоит рентген?")
     second = agent.reply(CHAT, "А консультация?")
     assert second == "Ответ два"
-    assert not any("Не здоровайся и не представляйся снова" in m["content"]
+    assert not any("The code has already put this greeting" in m["content"]
                    for m in llm.calls[1] if m["role"] == "system")
     assert [m["role"] for m in llm.calls[1]] == ["system", "user", "assistant", "user"]
 
@@ -92,10 +93,10 @@ def test_system_prompt_has_clinic_and_assistant_name(clinic_ru, db, notifier):
     llm = ScriptedLLM([LLMReply(content="ok")])
     make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Где вы находитесь?")
     system = llm.calls[0][0]["content"]
-    assert "Ты — Айгерим, онлайн-администратор стоматологической клиники «Дентал Плюс»" in system
+    assert 'You are Айгерим, the online administrator of the dental clinic "Дентал Плюс"' in system
     assert "Профессиональная чистка зубов" in system and "30 000 ₸" in system
-    assert "Вы записаны ✅" in system and "Ждём Вас в «Дентал Плюс»!" in system
-    assert "Телефон не спрашивай" in system
+    assert "You're booked ✅" in system and "Ждём Вас в «Дентал Плюс»!" in system
+    assert "Do not ask for the phone number" in system
 
 
 def test_prompt_asks_phone_outside_whatsapp_and_respects_emoji_flag(db, notifier):
@@ -105,8 +106,8 @@ def test_prompt_asks_phone_outside_whatsapp_and_respects_emoji_flag(db, notifier
     llm = ScriptedLLM([LLMReply(content="ok")])
     make_agent(llm, clinic, db, notifier).reply("tg:1", "Сколько стоит рентген?")
     system = llm.calls[0][0]["content"]
-    assert "Также узнай номер телефона" in system
-    assert "Не используй эмодзи." in system and "Вы записаны ✅" not in system
+    assert "Also ask for the phone number" in system
+    assert "Do not use emoji." in system and "You're booked ✅" not in system
     assert "{" not in clinic.greeting and "Я ," not in clinic.greeting and "«Дентал Плюс»" in clinic.greeting
 
 
@@ -147,3 +148,29 @@ def test_telegram_start_uses_same_greeting(clinic_ru, db, notifier):
 
     client.post("/webhook/telegram", json=update(2, "Сколько стоит чистка?"), headers=headers)
     assert sender.sent[1][1] == "Чистка стоит 30 000 ₸."
+
+
+CYRILLIC = re.compile("[\u0400-\u04ff]")
+
+
+def test_prompt_is_english_and_pins_client_language(clinic, db, notifier):
+    db.add_message(CHAT, "assistant", "earlier reply")
+    llm = ScriptedLLM([LLMReply(content="ok")])
+    make_agent(llm, clinic, db, notifier).reply(CHAT, "Can I come on Friday?")
+    system = llm.calls[0][0]["content"]
+    assert "Always reply in the language of the client's latest message" in system
+    assert "Switch only when the client starts writing in another language" in system
+    assert "Short or neutral messages" in system
+    instructions = system.replace(clinic.describe(), "")
+    for russian_example in ("Конечно! В пятницу свободно 10:00 и 15:00.", '"да"'):
+        assert russian_example in instructions
+        instructions = instructions.replace(russian_example, "")
+    assert not CYRILLIC.search(instructions)
+    assert not CYRILLIC.search(ALREADY_GREETED)
+
+
+def test_russian_greeting_reminds_to_keep_client_language(clinic_ru, db, notifier):
+    llm = ScriptedLLM([LLMReply(content="A cleaning costs 30 000 ₸.")])
+    make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Hello, how much is a cleaning?")
+    system_messages = [m["content"] for m in llm.calls[0] if m["role"] == "system"]
+    assert any("still reply in the client's language" in m for m in system_messages)
