@@ -55,5 +55,6 @@ def test_fallback_handoff_mentions_channel(clinic, db, notifier):
         def chat(self, messages, tools=None):
             raise RuntimeError("down")
 
+    db.add_message("tg:555", "assistant", "earlier reply")
     ClinicAgent(BrokenLLM(), clinic, db, notifier, now_fn=lambda: NOW).reply("tg:555", "Hello")
     assert "needs a staff member" in notifier.sent[-1] and "Channel: Telegram" in notifier.sent[-1]

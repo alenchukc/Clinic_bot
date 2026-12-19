@@ -97,7 +97,7 @@ def test_start_sends_greeting_without_llm_and_history(db, clinic):
     client.post("/webhook/telegram", json=update(text="/start"), headers=HEADERS)
     assert agent.calls == []
     assert sender.sent[0][1] == clinic.greeting
-    assert db.history(CHAT, 10) == []
+    assert db.history(CHAT, 10) == [{"role": "assistant", "content": clinic.greeting}]
 
 
 def test_own_contact_saves_phone_and_removes_keyboard(db, clinic):

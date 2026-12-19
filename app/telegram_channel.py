@@ -11,11 +11,16 @@ START = "start"
 CONTACT = "contact"
 FOREIGN_CONTACT = "foreign_contact"
 
-SHARE_PHONE_KEYBOARD = {
-    "keyboard": [[{"text": "Share phone number", "request_contact": True}]],
-    "resize_keyboard": True,
-    "one_time_keyboard": True,
-}
+
+def share_phone_keyboard(button_text: str) -> dict:
+    return {
+        "keyboard": [[{"text": button_text, "request_contact": True}]],
+        "resize_keyboard": True,
+        "one_time_keyboard": True,
+    }
+
+
+SHARE_PHONE_KEYBOARD = share_phone_keyboard("Share phone number")
 REMOVE_KEYBOARD = {"remove_keyboard": True}
 
 

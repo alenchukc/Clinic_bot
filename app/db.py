@@ -166,6 +166,13 @@ class Database:
                 (chat_id, role, content, _utcnow()),
             )
 
+    def last_message_at(self, chat_id: str) -> datetime | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT created_at FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT 1", (chat_id,)
+            ).fetchone()
+        return datetime.fromisoformat(row["created_at"]) if row else None
+
     def history(self, chat_id: str, limit: int) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(

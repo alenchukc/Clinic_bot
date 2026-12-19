@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -21,6 +21,47 @@ class Service:
     description: str = ""
 
 
+DEFAULT_FALLBACK = (
+    "Sorry, I couldn't process that right now. A clinic administrator will message you shortly."
+)
+DEFAULT_FOREIGN_CONTACT = "Please share your own contact with the button below, or type your phone number."
+
+
+@dataclass(frozen=True)
+class Assistant:
+    name: str = ""
+    greeting: str = (
+        "Hello! This is {clinic_name}. I'm {assistant_name}, the online administrator. "
+        "I can tell you about prices, book an appointment or change one. How can I help?"
+    )
+    greeting_without_name: str = (
+        "Hello! This is {clinic_name}. I can tell you about our services and prices, "
+        "book an appointment or cancel one. Just write what you need."
+    )
+    welcome_back: str = "Welcome back! How can I help?"
+    default_language: str = "en"
+    tone: str = "Polite, warm and simple, no bureaucratic language."
+    emoji: bool = True
+    signature: str = ""
+    fallback: str = DEFAULT_FALLBACK
+    foreign_contact: str = DEFAULT_FOREIGN_CONTACT
+    share_phone_button: str = "Share phone number"
+
+    @classmethod
+    def from_dict(cls, data: dict | None) -> "Assistant":
+        known = {f.name for f in fields(cls)}
+        values = {k: v for k, v in (data or {}).items() if k in known and v is not None}
+        if "emoji" in values:
+            values["emoji"] = bool(values["emoji"])
+        return cls(**{k: v if k == "emoji" else str(v) for k, v in values.items()})
+
+
+def render(template: str, **values: str) -> str:
+    for key, value in values.items():
+        template = template.replace("{" + key + "}", value)
+    return template
+
+
 def overlaps(a: Interval, b: Interval) -> bool:
     return a[0] < b[1] and b[0] < a[1]
 
@@ -33,10 +74,7 @@ class Clinic:
         self.step = timedelta(minutes=int(data.get("slot_step_minutes", 30)))
         self.horizon_days: int = int(data.get("booking_horizon_days", 30))
         self.faq: list[dict] = data.get("faq", [])
-        self.greeting: str = data.get("greeting") or (
-            f"Hello! This is {self.name}. I can tell you about our services and prices, "
-            f"book an appointment or cancel one. Just write what you need."
-        )
+        self.assistant = Assistant.from_dict(data.get("assistant"))
         self.services: dict[str, Service] = {
             s["id"]: Service(**s) for s in data["services"]
         }
@@ -46,6 +84,18 @@ class Clinic:
             self.hours[day] = (
                 (time.fromisoformat(value[0]), time.fromisoformat(value[1])) if value else None
             )
+
+    def _render(self, template: str) -> str:
+        return render(template, clinic_name=self.name, assistant_name=self.assistant.name)
+
+    @property
+    def greeting(self) -> str:
+        a = self.assistant
+        return self._render(a.greeting if a.name else a.greeting_without_name)
+
+    @property
+    def welcome_back(self) -> str:
+        return self._render(self.assistant.welcome_back)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "Clinic":

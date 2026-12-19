@@ -37,7 +37,7 @@ def tool_call(name: str, call_id: str = "call_1", **args) -> LLMReply:
 
 @pytest.fixture
 def clinic() -> Clinic:
-    return Clinic.from_file(ROOT / "data" / "clinic.json")
+    return Clinic.from_file(ROOT / "data" / "clinic_en.json")
 
 
 @pytest.fixture

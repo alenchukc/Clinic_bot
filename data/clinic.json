@@ -1,72 +1,103 @@
 {
-  "name": "BrightSmile Dental (demo clinic)",
-  "address": "12 Abay Avenue, Almaty",
+  "name": "Дентал Плюс",
+  "address": "г. Алматы, пр. Абая, 12",
   "phone": "+7 700 000 00 00",
-  "currency": "USD",
+  "currency": "KZT",
   "slot_step_minutes": 30,
   "booking_horizon_days": 30,
+  "assistant": {
+    "name": "Айгерим",
+    "greeting": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 Я {assistant_name}, онлайн-администратор. Помогу узнать цены, записаться на приём или перенести запись. Чем могу помочь?",
+    "greeting_without_name": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 Помогу узнать цены, записаться на приём или перенести запись. Чем могу помочь?",
+    "welcome_back": "С возвращением! Чем могу помочь?",
+    "default_language": "ru",
+    "tone": "Вежливо, на «Вы», тепло и просто, без канцелярита.",
+    "emoji": true,
+    "signature": "Ждём Вас в «{clinic_name}»!",
+    "fallback": "Извините, сейчас не получается ответить. Администратор клиники скоро Вам напишет.",
+    "foreign_contact": "Пожалуйста, отправьте свой контакт кнопкой ниже или напишите номер телефона.",
+    "share_phone_button": "Отправить номер телефона"
+  },
   "working_hours": {
-    "mon": ["09:00", "19:00"],
-    "tue": ["09:00", "19:00"],
-    "wed": ["09:00", "19:00"],
-    "thu": ["09:00", "19:00"],
-    "fri": ["09:00", "19:00"],
-    "sat": ["10:00", "16:00"],
+    "mon": [
+      "09:00",
+      "19:00"
+    ],
+    "tue": [
+      "09:00",
+      "19:00"
+    ],
+    "wed": [
+      "09:00",
+      "19:00"
+    ],
+    "thu": [
+      "09:00",
+      "19:00"
+    ],
+    "fri": [
+      "09:00",
+      "19:00"
+    ],
+    "sat": [
+      "10:00",
+      "16:00"
+    ],
     "sun": null
   },
   "services": [
     {
       "id": "consultation",
-      "name": "Consultation with a dentist",
-      "price": "$15",
+      "name": "Консультация стоматолога",
+      "price": "7 000 ₸",
       "duration_min": 30,
-      "description": "Examination, treatment plan and cost estimate."
+      "description": "Осмотр, план лечения и расчёт стоимости."
     },
     {
       "id": "xray",
-      "name": "Dental X-ray",
-      "price": "$20",
+      "name": "Рентген зубов",
+      "price": "10 000 ₸",
       "duration_min": 30,
-      "description": "Panoramic X-ray, results the same day."
+      "description": "Панорамный снимок, результат в тот же день."
     },
     {
       "id": "cleaning",
-      "name": "Professional teeth cleaning",
-      "price": "$60",
+      "name": "Профессиональная чистка зубов",
+      "price": "30 000 ₸",
       "duration_min": 60,
-      "description": "Ultrasonic scaling, Air Flow and polishing."
+      "description": "Ультразвуковая чистка, Air Flow и полировка."
     },
     {
       "id": "filling",
-      "name": "Cavity filling",
-      "price": "from $50",
+      "name": "Лечение кариеса, пломба",
+      "price": "от 25 000 ₸",
       "duration_min": 60,
-      "description": "Final price depends on the tooth and material; the dentist confirms it after the exam."
+      "description": "Итоговая цена зависит от зуба и материала, врач называет её после осмотра."
     },
     {
       "id": "whitening",
-      "name": "Teeth whitening",
-      "price": "$150",
+      "name": "Отбеливание зубов",
+      "price": "75 000 ₸",
       "duration_min": 90,
-      "description": "In-clinic whitening, one session."
+      "description": "Отбеливание в клинике, один сеанс."
     }
   ],
   "faq": [
     {
-      "q": "Payment methods",
-      "a": "Cash, bank cards and Kaspi QR."
+      "q": "Способы оплаты",
+      "a": "Наличные, банковские карты и Kaspi QR."
     },
     {
-      "q": "Do you treat children?",
-      "a": "Yes, from 5 years old, with a parent present."
+      "q": "Лечите ли детей?",
+      "a": "Да, с 5 лет, в присутствии родителя."
     },
     {
-      "q": "Parking",
-      "a": "Free parking in front of the building."
+      "q": "Парковка",
+      "a": "Бесплатная парковка перед зданием."
     },
     {
-      "q": "Toothache or emergency",
-      "a": "Call the clinic phone right away; urgent patients are seen the same day when possible."
+      "q": "Зубная боль или срочный случай",
+      "a": "Сразу позвоните в клинику, срочных пациентов по возможности принимаем в тот же день."
     }
   ]
 }

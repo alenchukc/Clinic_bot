@@ -1,0 +1,149 @@
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.agent import ClinicAgent, is_greeting_only
+from app.clinic import Clinic
+from app.config import Settings
+from app.llm import LLMReply
+from app.main import create_app
+
+from .conftest import NOW, ROOT, ScriptedLLM
+
+CHAT = "77011234567@c.us"
+TG_USER = 555111
+
+
+@pytest.fixture
+def clinic_ru() -> Clinic:
+    return Clinic.from_file(ROOT / "data" / "clinic.json")
+
+
+def make_agent(llm, clinic, db, notifier, utc_now=None):
+    kwargs = {"utc_now_fn": lambda: utc_now} if utc_now else {}
+    return ClinicAgent(llm, clinic, db, notifier, now_fn=lambda: NOW, **kwargs)
+
+
+def test_greeting_comes_from_clinic_json(clinic_ru):
+    assert clinic_ru.greeting.startswith("Здравствуйте! Вас приветствует стоматологическая клиника «Дентал Плюс»")
+    assert "Я Айгерим, онлайн-администратор" in clinic_ru.greeting
+    assert "{" not in clinic_ru.greeting
+
+
+def test_first_hello_gets_greeting_without_llm(clinic_ru, db, notifier):
+    llm = ScriptedLLM([])
+    answer = make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Привет!")
+    assert answer == clinic_ru.greeting
+    assert llm.calls == []
+    assert db.history(CHAT, 10) == [
+        {"role": "user", "content": "Привет!"},
+        {"role": "assistant", "content": clinic_ru.greeting},
+    ]
+
+
+def test_first_question_gets_greeting_and_answer_in_one_message(clinic_ru, db, notifier):
+    llm = ScriptedLLM([LLMReply(content="Чистка стоит 30 000 ₸. На какой день Вам удобно?")])
+    answer = make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Здравствуйте, сколько стоит чистка?")
+    assert answer == f"{clinic_ru.greeting}\n\nЧистка стоит 30 000 ₸. На какой день Вам удобно?"
+    system_messages = [m["content"] for m in llm.calls[0] if m["role"] == "system"]
+    assert any("Не здоровайся и не представляйся снова" in m for m in system_messages)
+    assert db.history(CHAT, 10)[-1] == {"role": "assistant", "content": answer}
+
+
+def test_second_message_has_no_greeting(clinic_ru, db, notifier):
+    llm = ScriptedLLM([LLMReply(content="Ответ один"), LLMReply(content="Ответ два")])
+    agent = make_agent(llm, clinic_ru, db, notifier)
+    agent.reply(CHAT, "Сколько стоит рентген?")
+    second = agent.reply(CHAT, "А консультация?")
+    assert second == "Ответ два"
+    assert not any("Не здоровайся и не представляйся снова" in m["content"]
+                   for m in llm.calls[1] if m["role"] == "system")
+    assert [m["role"] for m in llm.calls[1]] == ["system", "user", "assistant", "user"]
+
+
+def test_return_after_long_pause_gets_short_greeting(clinic_ru, db, notifier):
+    db.add_message(CHAT, "assistant", "earlier reply")
+    later = datetime.now(timezone.utc) + timedelta(hours=13)
+    llm = ScriptedLLM([LLMReply(content="Свободно 10:00 и 11:30.")])
+    agent = make_agent(llm, clinic_ru, db, notifier, utc_now=later)
+
+    assert agent.reply(CHAT, "Здравствуйте") == "С возвращением! Чем могу помочь?"
+    assert llm.calls == []
+
+
+def test_return_after_long_pause_with_question(clinic_ru, db, notifier):
+    db.add_message(CHAT, "assistant", "earlier reply")
+    later = datetime.now(timezone.utc) + timedelta(hours=13)
+    llm = ScriptedLLM([LLMReply(content="Свободно 10:00 и 11:30.")])
+    answer = make_agent(llm, clinic_ru, db, notifier, utc_now=later).reply(CHAT, "Есть время завтра?")
+    assert answer == "С возвращением! Чем могу помочь?\n\nСвободно 10:00 и 11:30."
+
+
+def test_short_pause_has_no_greeting(clinic_ru, db, notifier):
+    db.add_message(CHAT, "assistant", "earlier reply")
+    soon = datetime.now(timezone.utc) + timedelta(hours=11)
+    llm = ScriptedLLM([LLMReply(content="Да, работаем.")])
+    assert make_agent(llm, clinic_ru, db, notifier, utc_now=soon).reply(CHAT, "Привет") == "Да, работаем."
+
+
+def test_system_prompt_has_clinic_and_assistant_name(clinic_ru, db, notifier):
+    llm = ScriptedLLM([LLMReply(content="ok")])
+    make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Где вы находитесь?")
+    system = llm.calls[0][0]["content"]
+    assert "Ты — Айгерим, онлайн-администратор стоматологической клиники «Дентал Плюс»" in system
+    assert "Профессиональная чистка зубов" in system and "30 000 ₸" in system
+    assert "Вы записаны ✅" in system and "Ждём Вас в «Дентал Плюс»!" in system
+    assert "Телефон не спрашивай" in system
+
+
+def test_prompt_asks_phone_outside_whatsapp_and_respects_emoji_flag(db, notifier):
+    data = json.loads((ROOT / "data" / "clinic.json").read_text(encoding="utf-8"))
+    data["assistant"].update(emoji=False, name="")
+    clinic = Clinic(data)
+    llm = ScriptedLLM([LLMReply(content="ok")])
+    make_agent(llm, clinic, db, notifier).reply("tg:1", "Сколько стоит рентген?")
+    system = llm.calls[0][0]["content"]
+    assert "Также узнай номер телефона" in system
+    assert "Не используй эмодзи." in system and "Вы записаны ✅" not in system
+    assert "{" not in clinic.greeting and "Я ," not in clinic.greeting and "«Дентал Плюс»" in clinic.greeting
+
+
+def test_greeting_detection():
+    for text in ["Привет", "привет!!! 😊", "Здравствуйте", "Добрый день!", "Салем", "Сәлеметсіз бе", "hi", "Hello"]:
+        assert is_greeting_only(text), text
+    for text in ["Привет, сколько стоит чистка?", "Здравствуйте, хочу записаться", "Привет?", "12:00", "день рождения"]:
+        assert not is_greeting_only(text), text
+
+
+def test_telegram_start_uses_same_greeting(clinic_ru, db, notifier):
+    class Sender:
+        def __init__(self):
+            self.sent = []
+
+        def send_message(self, chat_id, text, reply_markup=None):
+            self.sent.append((chat_id, text, reply_markup))
+
+    llm = ScriptedLLM([LLMReply(content="Чистка стоит 30 000 ₸.")])
+    agent = make_agent(llm, clinic_ru, db, notifier)
+    sender = Sender()
+    app = create_app(
+        Settings(telegram_webhook_secret="s"), db=db, agent=agent, clinic=clinic_ru,
+        greenapi_sender=Sender(), meta_sender=Sender(), telegram_sender=sender, instagram_sender=Sender(),
+    )
+    client = TestClient(app)
+    headers = {"X-Telegram-Bot-Api-Secret-Token": "s"}
+
+    def update(update_id, text):
+        user = {"id": TG_USER, "is_bot": False, "first_name": "Aliya"}
+        return {"update_id": update_id, "message": {
+            "message_id": update_id, "from": user, "chat": {"id": TG_USER, "type": "private"}, "text": text,
+        }}
+
+    client.post("/webhook/telegram", json=update(1, "/start"), headers=headers)
+    assert sender.sent[0][1] == clinic_ru.greeting
+    assert sender.sent[0][2]["keyboard"][0][0]["text"] == "Отправить номер телефона"
+
+    client.post("/webhook/telegram", json=update(2, "Сколько стоит чистка?"), headers=headers)
+    assert sender.sent[1][1] == "Чистка стоит 30 000 ₸."

@@ -4,7 +4,8 @@ Chat bot for a dental clinic. Answers questions about services, prices and worki
 books and cancels appointments, and syncs bookings to a CRM. New bookings, cancellations and
 requests for a human are sent to one Telegram chat for the managers.
 
-The clinic data in `data/clinic.json` is fictional.
+The clinic data is fictional. `data/clinic.json` is the Russian demo clinic "Дентал Плюс",
+`data/clinic_en.json` is the same clinic in English. Point `CLINIC_FILE` to the one you need.
 
 ## Channels
 
@@ -71,6 +72,7 @@ cp .env.example .env
 ```
 
 Fill in `LLM_API_KEY`. For Gemini or Groq also set `LLM_BASE_URL` and `LLM_MODEL`.
+`LLM_TEMPERATURE` is 0.3 by default; keep it at 0.3 or lower so the answers stay consistent.
 
 Terminal chat:
 
@@ -122,8 +124,8 @@ Set up only the channels you need.
    python -m scripts.set_telegram_webhook https://<your-domain>/webhook/telegram
    ```
 
-`/start` gets a fixed greeting without calling the LLM. Change it with the `greeting` key in
-`data/clinic.json`. Telegram does not give the client's phone, so the bot asks for it before
+`/start` gets the same greeting as the first message in any channel, without calling the LLM.
+Telegram does not give the client's phone, so the bot asks for it before
 booking and shows a "Share phone number" button. A shared contact is accepted only if it is the
 sender's own.
 
@@ -174,6 +176,46 @@ What the bot does in Bitrix24:
 An existing contact is looked up only by a confirmed phone: the WhatsApp number, or a contact
 shared in Telegram. A phone typed by hand creates a new contact, so nobody can get linked to
 someone else's card by typing their number.
+
+### Assistant persona and greeting
+
+The assistant's role and greeting are set in the `assistant` section of the clinic file,
+no code changes needed:
+
+```json
+"assistant": {
+  "name": "Айгерим",
+  "greeting": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 Я {assistant_name}, онлайн-администратор. ...",
+  "greeting_without_name": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 ...",
+  "welcome_back": "С возвращением! Чем могу помочь?",
+  "default_language": "ru",
+  "tone": "Вежливо, на «Вы», тепло и просто, без канцелярита.",
+  "emoji": true,
+  "signature": "Ждём Вас в «{clinic_name}»!",
+  "fallback": "Извините, сейчас не получается ответить. ...",
+  "foreign_contact": "Пожалуйста, отправьте свой контакт кнопкой ниже ...",
+  "share_phone_button": "Отправить номер телефона"
+}
+```
+
+- `{clinic_name}` and `{assistant_name}` are filled in by the code.
+  If `name` is empty, `greeting_without_name` is used.
+- The greeting is sent by the code, not the model:
+  - First message from a new client: if it is only "привет", "здравствуйте", "салем", "hi" and so on,
+    the client gets just the greeting and the LLM is not called. If it contains a question, the
+    greeting and the model's answer come in one message.
+  - A client who comes back after more than 12 hours gets the short `welcome_back` text instead.
+  - The greeting is saved to the chat history, so the model knows it has already introduced itself.
+- The system prompt is built from the same section:
+  - the assistant's role, the booking flow step by step, the confirmation template with the
+    `signature`, and the `tone`;
+  - emoji are allowed or forbidden by `emoji`;
+  - a few short "bad → good" examples.
+- The assistant does not call itself a bot unless asked directly. Then it says it is the clinic's
+  virtual assistant.
+- `fallback` is sent when the LLM fails. `foreign_contact` and `share_phone_button` are the Telegram
+  texts for the phone request.
+- Every key is optional. Missing keys fall back to English defaults.
 
 ### Docker
 

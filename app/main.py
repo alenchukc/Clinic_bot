@@ -8,7 +8,7 @@ from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Requ
 from fastapi.responses import PlainTextResponse
 
 from .agent import ClinicAgent
-from .clinic import Clinic
+from .clinic import DEFAULT_FOREIGN_CONTACT, Clinic
 from .config import Settings, get_settings
 from .crm import build_crm
 from .crm.service import CRMService
@@ -23,7 +23,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("clinicbot")
 
 
-FOREIGN_CONTACT_ANSWER = "Please share your own contact with the button below, or type your phone number."
+FOREIGN_CONTACT_ANSWER = DEFAULT_FOREIGN_CONTACT
 
 
 class Sender(Protocol):
@@ -39,7 +39,9 @@ def build_agent(settings: Settings, db: Database) -> ClinicAgent:
         raise RuntimeError("LLM_API_KEY is not set. Copy .env.example to .env and fill it in.")
     tz = ZoneInfo(settings.timezone)
     return ClinicAgent(
-        llm=OpenAICompatibleLLM(settings.llm_api_key, settings.llm_model, settings.llm_base_url),
+        llm=OpenAICompatibleLLM(
+            settings.llm_api_key, settings.llm_model, settings.llm_base_url, settings.llm_temperature
+        ),
         clinic=Clinic.from_file(settings.clinic_file),
         db=db,
         notifier=TelegramNotifier(settings.telegram_bot_token, settings.telegram_chat_id),
@@ -91,8 +93,9 @@ def create_app(
 
         if message.kind == telegram_channel.START:
             answer = clinic.greeting
+            db.add_message(chat_id, "assistant", answer)
         elif message.kind == telegram_channel.FOREIGN_CONTACT:
-            answer = FOREIGN_CONTACT_ANSWER
+            answer = clinic.assistant.foreign_contact
         elif message.kind == telegram_channel.CONTACT:
             db.upsert_client(chat_id, TELEGRAM, phone=message.phone, phone_verified=True)
             answer = agent.reply(chat_id, f"Client shared phone {message.phone}")
@@ -101,7 +104,10 @@ def create_app(
 
         client = db.get_client(chat_id)
         has_phone = bool(client and client.phone)
-        markup = telegram_channel.REMOVE_KEYBOARD if has_phone else telegram_channel.SHARE_PHONE_KEYBOARD
+        markup = (
+            telegram_channel.REMOVE_KEYBOARD if has_phone
+            else telegram_channel.share_phone_keyboard(clinic.assistant.share_phone_button)
+        )
         try:
             telegram_sender.send_message(chat_id, answer, reply_markup=markup)
         except Exception:

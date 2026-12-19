@@ -1,0 +1,99 @@
+{
+  "name": "BrightSmile Dental (demo clinic)",
+  "address": "12 Abay Avenue, Almaty",
+  "phone": "+7 700 000 00 00",
+  "currency": "USD",
+  "slot_step_minutes": 30,
+  "booking_horizon_days": 30,
+  "assistant": {
+    "name": "Aigerim",
+    "greeting": "Hello! Welcome to {clinic_name} 🦷 I'm {assistant_name}, the online administrator. I can tell you about prices, book an appointment or reschedule one. How can I help?",
+    "welcome_back": "Welcome back! How can I help?",
+    "default_language": "en",
+    "tone": "Polite, warm and simple, no bureaucratic language.",
+    "emoji": true,
+    "signature": "See you soon at {clinic_name}!"
+  },
+  "working_hours": {
+    "mon": [
+      "09:00",
+      "19:00"
+    ],
+    "tue": [
+      "09:00",
+      "19:00"
+    ],
+    "wed": [
+      "09:00",
+      "19:00"
+    ],
+    "thu": [
+      "09:00",
+      "19:00"
+    ],
+    "fri": [
+      "09:00",
+      "19:00"
+    ],
+    "sat": [
+      "10:00",
+      "16:00"
+    ],
+    "sun": null
+  },
+  "services": [
+    {
+      "id": "consultation",
+      "name": "Consultation with a dentist",
+      "price": "$15",
+      "duration_min": 30,
+      "description": "Examination, treatment plan and cost estimate."
+    },
+    {
+      "id": "xray",
+      "name": "Dental X-ray",
+      "price": "$20",
+      "duration_min": 30,
+      "description": "Panoramic X-ray, results the same day."
+    },
+    {
+      "id": "cleaning",
+      "name": "Professional teeth cleaning",
+      "price": "$60",
+      "duration_min": 60,
+      "description": "Ultrasonic scaling, Air Flow and polishing."
+    },
+    {
+      "id": "filling",
+      "name": "Cavity filling",
+      "price": "from $50",
+      "duration_min": 60,
+      "description": "Final price depends on the tooth and material; the dentist confirms it after the exam."
+    },
+    {
+      "id": "whitening",
+      "name": "Teeth whitening",
+      "price": "$150",
+      "duration_min": 90,
+      "description": "In-clinic whitening, one session."
+    }
+  ],
+  "faq": [
+    {
+      "q": "Payment methods",
+      "a": "Cash, bank cards and Kaspi QR."
+    },
+    {
+      "q": "Do you treat children?",
+      "a": "Yes, from 5 years old, with a parent present."
+    },
+    {
+      "q": "Parking",
+      "a": "Free parking in front of the building."
+    },
+    {
+      "q": "Toothache or emergency",
+      "a": "Call the clinic phone right away; urgent patients are seen the same day when possible."
+    }
+  ]
+}
