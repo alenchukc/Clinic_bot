@@ -1,6 +1,6 @@
 import logging
 
-import httpx
+from . import safe_http
 
 log = logging.getLogger(__name__)
 
@@ -15,14 +15,21 @@ class TelegramNotifier:
         return bool(self._token and self._chat_id)
 
     def send(self, text: str) -> None:
+        """Send an alert. The text is Telegram HTML: escape every value that comes from outside."""
         if not self.enabled:
             log.info("Telegram not configured, alert skipped:\n%s", text)
             return
         try:
-            httpx.post(
+            safe_http.post(
+                "Telegram alerts",
                 f"https://api.telegram.org/bot{self._token}/sendMessage",
-                json={"chat_id": self._chat_id, "text": text},
+                json={
+                    "chat_id": self._chat_id,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "link_preview_options": {"is_disabled": True},
+                },
                 timeout=15,
-            ).raise_for_status()
-        except httpx.HTTPError:
-            log.exception("Telegram alert failed")
+            )
+        except safe_http.APIError as error:
+            log.error("Telegram alert failed: %s", error)

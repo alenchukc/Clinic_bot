@@ -2,7 +2,7 @@ import hmac
 import re
 from dataclasses import dataclass
 
-import httpx
+from . import safe_http
 
 PREFIX = "tg:"
 
@@ -83,4 +83,4 @@ class TelegramChannelClient:
         body = {"chat_id": chat_id.removeprefix(PREFIX), "text": text[:4096]}
         if reply_markup:
             body["reply_markup"] = reply_markup
-        httpx.post(self._url, json=body, timeout=30).raise_for_status()
+        safe_http.post("Telegram", self._url, json=body, timeout=30)

@@ -1,8 +1,7 @@
 import hashlib
 import hmac
 
-import httpx
-
+from . import safe_http
 from .whatsapp import IncomingMessage
 
 
@@ -54,7 +53,8 @@ class MetaClient:
         self._headers = {"Authorization": f"Bearer {access_token}"}
 
     def send_message(self, chat_id: str, text: str) -> None:
-        httpx.post(
+        safe_http.post(
+            "WhatsApp Cloud API",
             self._url,
             headers=self._headers,
             json={
@@ -65,4 +65,4 @@ class MetaClient:
                 "text": {"body": text[:4096]},
             },
             timeout=30,
-        ).raise_for_status()
+        )

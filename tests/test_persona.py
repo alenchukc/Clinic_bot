@@ -28,9 +28,17 @@ def make_agent(llm, clinic, db, notifier, utc_now=None):
 
 
 def test_greeting_comes_from_clinic_json(clinic_ru):
-    assert clinic_ru.greeting.startswith("Здравствуйте! Вас приветствует стоматологическая клиника «Дентал Плюс»")
-    assert "Я Айгерим, онлайн-администратор" in clinic_ru.greeting
+    assert clinic_ru.greeting.startswith("Здравствуйте! Это онлайн-ассистент стоматологии «Дентал Плюс» 🦷\n")
+    assert "«сколько стоит чистка?»" in clinic_ru.greeting and clinic_ru.greeting.endswith("Чем помочь?")
     assert "{" not in clinic_ru.greeting
+
+
+@pytest.mark.parametrize("path", ["clinic.json", "clinic_en.json"])
+def test_clinic_files_have_no_assistant_name(path):
+    raw = (ROOT / "data" / path).read_text(encoding="utf-8")
+    assert "assistant_name" not in raw
+    assert "name" not in json.loads(raw)["assistant"]
+    assert "Айгерим" not in raw and "Aigerim" not in raw
 
 
 def test_first_hello_gets_greeting_without_llm(clinic_ru, db, notifier):
@@ -70,7 +78,7 @@ def test_return_after_long_pause_gets_short_greeting(clinic_ru, db, notifier):
     llm = ScriptedLLM([LLMReply(content="Свободно 10:00 и 11:30.")])
     agent = make_agent(llm, clinic_ru, db, notifier, utc_now=later)
 
-    assert agent.reply(CHAT, "Здравствуйте") == "С возвращением! Чем могу помочь?"
+    assert agent.reply(CHAT, "Здравствуйте") == "С возвращением! Чем помочь?"
     assert llm.calls == []
 
 
@@ -79,7 +87,7 @@ def test_return_after_long_pause_with_question(clinic_ru, db, notifier):
     later = datetime.now(timezone.utc) + timedelta(hours=13)
     llm = ScriptedLLM([LLMReply(content="Свободно 10:00 и 11:30.")])
     answer = make_agent(llm, clinic_ru, db, notifier, utc_now=later).reply(CHAT, "Есть время завтра?")
-    assert answer == "С возвращением! Чем могу помочь?\n\nСвободно 10:00 и 11:30."
+    assert answer == "С возвращением! Чем помочь?\n\nСвободно 10:00 и 11:30."
 
 
 def test_short_pause_has_no_greeting(clinic_ru, db, notifier):
@@ -89,11 +97,13 @@ def test_short_pause_has_no_greeting(clinic_ru, db, notifier):
     assert make_agent(llm, clinic_ru, db, notifier, utc_now=soon).reply(CHAT, "Привет") == "Да, работаем."
 
 
-def test_system_prompt_has_clinic_and_assistant_name(clinic_ru, db, notifier):
+def test_system_prompt_has_clinic_and_honest_role(clinic_ru, db, notifier):
     llm = ScriptedLLM([LLMReply(content="ok")])
     make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Где вы находитесь?")
     system = llm.calls[0][0]["content"]
-    assert 'You are Айгерим, the online administrator of the dental clinic "Дентал Плюс"' in system
+    assert 'You are the online assistant of the dental clinic "Дентал Плюс"' in system
+    assert "never pretend to be human and never give yourself a name" in system
+    assert "assistant_name" not in system and "Айгерим" not in system
     assert "Профессиональная чистка зубов" in system and "30 000 ₸" in system
     assert "You're booked ✅" in system and "Ждём Вас в «Дентал Плюс»!" in system
     assert "Do not ask for the phone number" in system
@@ -101,14 +111,13 @@ def test_system_prompt_has_clinic_and_assistant_name(clinic_ru, db, notifier):
 
 def test_prompt_asks_phone_outside_whatsapp_and_respects_emoji_flag(db, notifier):
     data = json.loads((ROOT / "data" / "clinic.json").read_text(encoding="utf-8"))
-    data["assistant"].update(emoji=False, name="")
+    data["assistant"]["emoji"] = False
     clinic = Clinic(data)
     llm = ScriptedLLM([LLMReply(content="ok")])
     make_agent(llm, clinic, db, notifier).reply("tg:1", "Сколько стоит рентген?")
     system = llm.calls[0][0]["content"]
-    assert "Also ask for the phone number" in system
+    assert "Ask for the client's name and phone number in one question" in system
     assert "Do not use emoji." in system and "You're booked ✅" not in system
-    assert "{" not in clinic.greeting and "Я ," not in clinic.greeting and "«Дентал Плюс»" in clinic.greeting
 
 
 def test_greeting_detection():
@@ -161,11 +170,13 @@ def test_prompt_is_english_and_pins_client_language(clinic, db, notifier):
     assert "Always reply in the language of the client's latest message" in system
     assert "Switch only when the client starts writing in another language" in system
     assert "Short or neutral messages" in system
-    instructions = system.replace(clinic.describe(), "")
-    for russian_example in ("Конечно! В пятницу свободно 10:00 и 15:00.", '"да"'):
-        assert russian_example in instructions
-        instructions = instructions.replace(russian_example, "")
+    instructions, examples = system.split("\n\nExamples.", 1)
+    instructions = instructions.replace(clinic.describe(), "")
+    for polite_form in ('"Вы"', '"Сіз"'):
+        assert polite_form in instructions
+        instructions = instructions.replace(polite_form, "")
     assert not CYRILLIC.search(instructions)
+    assert "Client: How much is a cleaning?" in examples and "Клиент: Сколько стоит чистка?" in examples
     assert not CYRILLIC.search(ALREADY_GREETED)
 
 

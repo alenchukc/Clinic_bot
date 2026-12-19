@@ -171,3 +171,54 @@ def test_settings_read_graph_host(monkeypatch):
     assert get_settings().instagram_graph_host == "graph.facebook.com"
     monkeypatch.setenv("INSTAGRAM_GRAPH_HOST", "graph.instagram.com")
     assert get_settings().instagram_graph_host == "graph.instagram.com"
+
+
+def test_get_profile_reads_username_and_name(monkeypatch):
+    calls = []
+
+    def fake_get(url, headers=None, params=None, timeout=None):
+        calls.append((url, headers, params))
+        return httpx.Response(200, json={"username": "aliya.smile", "name": " Aliya  N ", "id": USER},
+                              request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    profile = InstagramClient("token-1", ACCOUNT_ID).get_profile(f"ig:{USER}")
+    assert profile == {"username": "aliya.smile", "name": "Aliya N"}
+    assert calls == [(f"https://graph.facebook.com/v23.0/{USER}", {"Authorization": "Bearer token-1"},
+                      {"fields": "username,name"})]
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(400, json={"error": {"message": "no consent"}}),
+    httpx.Response(200, json={"username": "bad\"><script>"}),
+    httpx.Response(200, text="not json"),
+])
+def test_get_profile_returns_nothing_on_error_or_bad_username(monkeypatch, response):
+    def fake_get(url, **kwargs):
+        response.request = httpx.Request("GET", url)
+        return response
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+    assert InstagramClient("t", ACCOUNT_ID).get_profile(USER) == {}
+
+
+def test_webhook_stores_instagram_profile_once(db, clinic):
+    sender, lookups = FakeSender(), []
+
+    def profile(chat_id):
+        lookups.append(chat_id)
+        return {"username": "aliya.smile", "name": "Aliya"}
+
+    settings = Settings(instagram_app_secret=SECRET)
+    app = create_app(
+        settings, db=db, agent=EchoAgent(), clinic=clinic, greenapi_sender=FakeSender(),
+        meta_sender=FakeSender(), telegram_sender=FakeSender(), instagram_sender=sender,
+        instagram_profile=profile,
+    )
+    client = TestClient(app)
+    for mid in ("m_1", "m_2"):
+        body, headers = signed(ig_webhook(mid=mid))
+        assert client.post("/webhook/instagram", content=body, headers=headers).status_code == 200
+    assert lookups == [f"ig:{USER}"]
+    stored = db.get_client(f"ig:{USER}")
+    assert stored.username == "aliya.smile" and stored.name == "Aliya"

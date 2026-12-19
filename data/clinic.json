@@ -6,17 +6,37 @@
   "slot_step_minutes": 30,
   "booking_horizon_days": 30,
   "assistant": {
-    "name": "Айгерим",
-    "greeting": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 Я {assistant_name}, онлайн-администратор. Помогу узнать цены, записаться на приём или перенести запись. Чем могу помочь?",
-    "greeting_without_name": "Здравствуйте! Вас приветствует стоматологическая клиника «{clinic_name}» 🦷 Помогу узнать цены, записаться на приём или перенести запись. Чем могу помочь?",
-    "welcome_back": "С возвращением! Чем могу помочь?",
     "default_language": "ru",
-    "tone": "Вежливо, на «Вы», тепло и просто, без канцелярита.",
+    "greeting": {
+      "ru": "Здравствуйте! Это онлайн-ассистент стоматологии «{clinic_name}» 🦷\nПодскажу цены, свободное время и запишу на приём — например, «сколько стоит чистка?» или «запишите на завтра». Чем помочь?",
+      "en": "Hi! This is the virtual assistant of {clinic_name} 🦷\nI can share prices, check free times and book your visit — e.g. \"How much is a cleaning?\" or \"Book me for tomorrow\". How can I help?",
+      "kk": "Сәлеметсіз бе! Бұл «{clinic_name}» стоматологиясының онлайн-көмекшісі 🦷\nБағаларды айтып, бос уақытты тауып, қабылдауға жазып беремін. Немен көмектесейін?"
+    },
+    "welcome_back": {
+      "ru": "С возвращением! Чем помочь?",
+      "en": "Welcome back! How can I help?",
+      "kk": "Қайта оралуыңызбен! Немен көмектесейін?"
+    },
+    "tone": "Warm, calm and to the point, like a caring clinic receptionist.",
     "emoji": true,
-    "signature": "Ждём Вас в «{clinic_name}»!",
-    "fallback": "Извините, сейчас не получается ответить. Администратор клиники скоро Вам напишет.",
-    "foreign_contact": "Пожалуйста, отправьте свой контакт кнопкой ниже или напишите номер телефона.",
-    "share_phone_button": "Отправить номер телефона"
+    "signature": {
+      "ru": "Ждём Вас в «{clinic_name}»!",
+      "en": "See you soon at {clinic_name}!",
+      "kk": "Сізді «{clinic_name}» клиникасында күтеміз!"
+    },
+    "fallback": {
+      "ru": "Извините, сейчас не получается ответить. Администратор клиники скоро Вам напишет.",
+      "en": "Sorry, I can't reply right now. A clinic administrator will message you shortly.",
+      "kk": "Кешіріңіз, қазір жауап бере алмай тұрмын. Клиника әкімшісі жақында Сізге жазады."
+    },
+    "foreign_contact": {
+      "ru": "Пожалуйста, отправьте свой контакт кнопкой ниже или напишите номер телефона.",
+      "en": "Please share your own contact with the button below, or type your phone number."
+    },
+    "share_phone_button": {
+      "ru": "Отправить номер телефона",
+      "en": "Share phone number"
+    }
   },
   "working_hours": {
     "mon": [

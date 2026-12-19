@@ -1,5 +1,6 @@
 import httpx
 
+from .. import safe_http
 from .base import BOOKED, CANCELLED, Contact, CRMError, Deal
 
 DEAL_TYPE_ID = 2
@@ -18,16 +19,19 @@ class Bitrix24CRM:
         self._http = http or httpx.Client(timeout=timeout)
 
     def _call(self, method: str, params: dict):
-        response = self._http.post(f"{self._url}/{method}.json", json=params)
+        try:
+            response = self._http.post(f"{self._url}/{method}.json", json=params)
+        except httpx.HTTPError as error:
+            raise CRMError(f"{method}: request failed ({type(error).__name__})") from None
         try:
             data = response.json()
         except ValueError:
-            response.raise_for_status()
-            raise CRMError(f"{method}: response is not JSON")
+            safe_http.check(response, f"Bitrix24 {method}")
+            raise CRMError(f"{method}: response is not JSON") from None
         if not isinstance(data, dict) or "error" in data or "error_description" in data:
             detail = data.get("error_description") or data.get("error") if isinstance(data, dict) else data
             raise CRMError(f"{method}: {detail}")
-        response.raise_for_status()
+        safe_http.check(response, f"Bitrix24 {method}")
         return data.get("result")
 
     def find_contact_by_phone(self, phone: str) -> str | None:

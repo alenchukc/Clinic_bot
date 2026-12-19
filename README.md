@@ -10,9 +10,9 @@ AI receptionist for a dental clinic in WhatsApp, Telegram and Instagram: answers
 - Finds free slots and books appointments, no overlaps and no bookings on closed days
 - Shows, reschedules and cancels the client's upcoming appointments
 - Replies in the client's language: Russian, Kazakh, English
-- Greets new clients the same way every time, with a configurable assistant name and tone
+- Introduces itself honestly as the clinic's online assistant, with a short greeting in the client's language
 - Passes the chat to a human for complaints, medical questions and urgent cases
-- Alerts in one manager chat in Telegram with the channel and the client's contact
+- Alerts in one manager chat in Telegram with the channel and a link to the client (WhatsApp, Telegram or Instagram)
 - Works in WhatsApp (GREEN-API or the official Meta API), Telegram and Instagram Direct at the same time
 - CRM: contact and deal on every booking, deal stage on cancellation, client notes.
   Bitrix24 out of the box, any other CRM through n8n, Make or Zapier

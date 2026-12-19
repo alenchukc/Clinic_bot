@@ -1,8 +1,15 @@
+import logging
+import re
+
 import httpx
 
+from . import safe_http
 from .whatsapp import IncomingMessage
 
+log = logging.getLogger(__name__)
+
 PREFIX = "ig:"
+USERNAME = re.compile(r"[A-Za-z0-9._]{1,30}")
 MAX_BYTES = 1000
 
 
@@ -68,15 +75,43 @@ class InstagramClient:
         graph_host: str = DEFAULT_GRAPH_HOST,
     ):
         host = normalize_host(graph_host)
-        self._url = f"https://{host}/{graph_version}/{account_id}/messages"
+        self._base = f"https://{host}/{graph_version}"
+        self._url = f"{self._base}/{account_id}/messages"
         self._headers = {"Authorization": f"Bearer {access_token}"}
 
     def send_message(self, chat_id: str, text: str) -> None:
         recipient = {"id": chat_id.removeprefix(PREFIX)}
         for chunk in split_text(text):
-            httpx.post(
+            safe_http.post(
+                "Instagram",
                 self._url,
                 headers=self._headers,
                 json={"recipient": recipient, "message": {"text": chunk}},
                 timeout=30,
-            ).raise_for_status()
+            )
+
+    def get_profile(self, user_id: str) -> dict[str, str]:
+        """The client's Instagram username and name, or an empty dict if Instagram does not give them."""
+        try:
+            response = safe_http.request(
+                "Instagram profile",
+                httpx.get,
+                f"{self._base}/{user_id.removeprefix(PREFIX)}",
+                headers=self._headers,
+                params={"fields": "username,name"},
+                timeout=15,
+            )
+            data = response.json()
+            if not isinstance(data, dict):
+                raise ValueError("profile is not an object")
+        except (safe_http.APIError, ValueError) as error:
+            log.warning("Could not get Instagram profile of %s: %s", user_id, error)
+            return {}
+        profile = {}
+        username = str(data.get("username") or "")
+        if USERNAME.fullmatch(username):
+            profile["username"] = username
+        name = " ".join(str(data.get("name") or "").split())[:60]
+        if name:
+            profile["name"] = name
+        return profile

@@ -6,13 +6,37 @@
   "slot_step_minutes": 30,
   "booking_horizon_days": 30,
   "assistant": {
-    "name": "Aigerim",
-    "greeting": "Hello! Welcome to {clinic_name} 🦷 I'm {assistant_name}, the online administrator. I can tell you about prices, book an appointment or reschedule one. How can I help?",
-    "welcome_back": "Welcome back! How can I help?",
     "default_language": "en",
-    "tone": "Polite, warm and simple, no bureaucratic language.",
+    "greeting": {
+      "en": "Hi! This is the virtual assistant of {clinic_name} 🦷\nI can share prices, check free times and book your visit — e.g. \"How much is a cleaning?\" or \"Book me for tomorrow\". How can I help?",
+      "ru": "Здравствуйте! Это онлайн-ассистент стоматологии «{clinic_name}» 🦷\nПодскажу цены, свободное время и запишу на приём — например, «сколько стоит чистка?» или «запишите на завтра». Чем помочь?",
+      "kk": "Сәлеметсіз бе! Бұл «{clinic_name}» стоматологиясының онлайн-көмекшісі 🦷\nБағаларды айтып, бос уақытты тауып, қабылдауға жазып беремін. Немен көмектесейін?"
+    },
+    "welcome_back": {
+      "en": "Welcome back! How can I help?",
+      "ru": "С возвращением! Чем помочь?",
+      "kk": "Қайта оралуыңызбен! Немен көмектесейін?"
+    },
+    "tone": "Warm, calm and to the point, like a caring clinic receptionist.",
     "emoji": true,
-    "signature": "See you soon at {clinic_name}!"
+    "signature": {
+      "en": "See you soon at {clinic_name}!",
+      "ru": "Ждём Вас в «{clinic_name}»!",
+      "kk": "Сізді «{clinic_name}» клиникасында күтеміз!"
+    },
+    "fallback": {
+      "en": "Sorry, I can't reply right now. A clinic administrator will message you shortly.",
+      "ru": "Извините, сейчас не получается ответить. Администратор клиники скоро Вам напишет.",
+      "kk": "Кешіріңіз, қазір жауап бере алмай тұрмын. Клиника әкімшісі жақында Сізге жазады."
+    },
+    "foreign_contact": {
+      "en": "Please share your own contact with the button below, or type your phone number.",
+      "ru": "Пожалуйста, отправьте свой контакт кнопкой ниже или напишите номер телефона."
+    },
+    "share_phone_button": {
+      "en": "Share phone number",
+      "ru": "Отправить номер телефона"
+    }
   },
   "working_hours": {
     "mon": [

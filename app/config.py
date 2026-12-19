@@ -44,6 +44,10 @@ class Settings:
     crm_bitrix24_stage_booked: str = ""
     crm_bitrix24_stage_cancelled: str = "LOSE"
 
+    allow_insecure_webhooks: bool = False
+    rate_limit_messages: int = 10
+    rate_limit_window_seconds: int = 60
+
     db_path: str = "clinicbot.db"
     clinic_file: str = "data/clinic.json"
     timezone: str = "Asia/Almaty"
@@ -87,6 +91,9 @@ def get_settings() -> Settings:
         crm_bitrix24_webhook_url=env("CRM_BITRIX24_WEBHOOK_URL", ""),
         crm_bitrix24_stage_booked=env("CRM_BITRIX24_STAGE_BOOKED", ""),
         crm_bitrix24_stage_cancelled=env("CRM_BITRIX24_STAGE_CANCELLED", "LOSE"),
+        allow_insecure_webhooks=env("ALLOW_INSECURE_WEBHOOKS", "").strip().lower() in ("1", "true", "yes"),
+        rate_limit_messages=int(env("RATE_LIMIT_MESSAGES", "10")),
+        rate_limit_window_seconds=int(env("RATE_LIMIT_WINDOW_SECONDS", "60")),
         db_path=env("DB_PATH", "clinicbot.db"),
         clinic_file=env("CLINIC_FILE", "data/clinic.json"),
         timezone=env("CLINIC_TIMEZONE", "Asia/Almaty"),

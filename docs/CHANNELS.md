@@ -91,14 +91,27 @@ into `INSTAGRAM_APP_SECRET`.
 
 The bot asks Instagram clients for their phone before booking.
 
+On a client's first message the bot asks the Graph API for their username and name
+(`GET /<user id>?fields=username,name` with the same token) and keeps them, so manager alerts
+link to the client's profile. If Instagram does not return them, the alert shows the user id.
+
 ## Webhook checks
 
 Every webhook is checked: GREEN-API by `GREENAPI_WEBHOOK_TOKEN`, Meta and Instagram by the
 `X-Hub-Signature-256` signature, Telegram by the `X-Telegram-Bot-Api-Secret-Token` header.
 Repeated message ids are ignored, and replies are generated in a background task.
 
-If a webhook secret is empty, that webhook is accepted without a check. Leave them empty only
-for local testing.
+If a webhook secret is empty, that webhook rejects every request with 503, so a forgotten
+setting never opens it to anyone. For local testing without secrets set
+`ALLOW_INSECURE_WEBHOOKS=true`; the server then logs a warning on start. Never use it in production.
+
+Each chat may send at most `RATE_LIMIT_MESSAGES` messages (10 by default) in
+`RATE_LIMIT_WINDOW_SECONDS` (60); extra messages are dropped without a reply, so one client
+cannot run up LLM costs. A client may hold at most `max_upcoming_bookings` future appointments
+(3 by default, set in the clinic file); to book more they reschedule or cancel one.
+
+Errors from Telegram, GREEN-API, Meta, Bitrix24 and the CRM webhook are logged with the service
+name and status code only, never with the URL, because some of these URLs contain tokens.
 
 ## Channel limitations
 

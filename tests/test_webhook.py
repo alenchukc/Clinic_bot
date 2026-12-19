@@ -27,9 +27,11 @@ class FakeSender:
         self.sent.append((chat_id, text))
 
 
-def make_client(db, token="secret"):
+def make_client(db, token="secret", **settings):
     sender = FakeSender()
-    app = create_app(Settings(greenapi_webhook_token=token), db=db, agent=EchoAgent(), greenapi_sender=sender)
+    app = create_app(
+        Settings(greenapi_webhook_token=token, **settings), db=db, agent=EchoAgent(), greenapi_sender=sender
+    )
     return TestClient(app), sender
 
 
@@ -50,12 +52,13 @@ def test_replies_once_even_if_webhook_is_retried(db):
 
 
 def test_ignores_groups_and_non_text(db):
-    client, sender = make_client(db, token="")
-    client.post("/webhook/greenapi", json=text_webhook(chat_id="120363@g.us"))
+    client, sender = make_client(db)
+    headers = {"Authorization": "Bearer secret"}
+    assert client.post("/webhook/greenapi", json=text_webhook(chat_id="120363@g.us"), headers=headers).status_code == 200
     voice = text_webhook(id_message="MSG2")
     voice["messageData"] = {"typeMessage": "audioMessage"}
-    client.post("/webhook/greenapi", json=voice)
-    client.post("/webhook/greenapi", json={"typeWebhook": "stateInstanceChanged"})
+    assert client.post("/webhook/greenapi", json=voice, headers=headers).status_code == 200
+    client.post("/webhook/greenapi", json={"typeWebhook": "stateInstanceChanged"}, headers=headers)
     assert sender.sent == []
 
 

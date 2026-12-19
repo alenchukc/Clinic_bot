@@ -1,12 +1,18 @@
 import json
 import re
 from datetime import date, datetime, time, timedelta
+from html import escape
 
 from .channels import LABELS, TELEGRAM, WHATSAPP, channel_of, phone_from_chat_id
 from .clinic import DAY_NAMES, WEEKDAYS, Clinic
 from .crm.service import CRMService
 from .db import Database, SlotTakenError
 from .notifier import TelegramNotifier
+
+
+def link(url: str, text: str) -> str:
+    return f'<a href="{escape(url)}">{escape(text)}</a>'
+
 
 TOOL_SPECS = [
     {
@@ -184,19 +190,29 @@ class ClinicTools:
         return name
 
     def _client_info(self) -> str:
+        """Channel and contact lines for an alert, as Telegram HTML with a link to the client."""
         client = self.db.get_client(self.chat_id)
         user_id = self.chat_id.split(":", 1)[-1]
+        username = client.username if client else ""
+        phone = ""
         if self.channel == WHATSAPP:
-            parts = [phone_from_chat_id(self.chat_id)]
+            phone = phone_from_chat_id(self.chat_id)
+            digits = phone.lstrip("+")
+            parts = [link(f"https://wa.me/{digits}", phone) if digits.isdigit() else escape(phone)]
         elif self.channel == TELEGRAM:
-            username = client.username if client else ""
-            parts = [f"@{username} (https://t.me/{username})" if username else f"tg://user?id={user_id}"]
+            parts = [
+                link(f"https://t.me/{username}", f"@{username}") if username
+                else link(f"tg://user?id={user_id}", f"Telegram user {user_id}")
+            ]
         else:
-            parts = [f"Instagram user id {user_id}"]
-        if client and client.phone and client.phone not in parts:
-            parts.append(client.phone)
+            parts = [
+                link(f"https://instagram.com/{username}", f"@{username}") if username
+                else escape(f"Instagram user id {user_id}")
+            ]
+        if client and client.phone and client.phone != phone:
+            parts.append(escape(client.phone))
         if client and client.name:
-            parts.append(client.name)
+            parts.append(escape(client.name))
         return f"Channel: {LABELS[self.channel]}\nContact: {', '.join(parts)}"
 
     def _clean_phone(self, value: str | None) -> str:
@@ -238,6 +254,13 @@ class ClinicTools:
         except ValueError:
             raise ToolError("Time must be in HH:MM format.")
 
+        limit = self.clinic.max_upcoming_bookings
+        if len(self.db.appointments_for_chat(self.chat_id, after=self.now)) >= limit:
+            raise ToolError(
+                f"This client already has {limit} upcoming appointments, the most allowed. "
+                "Offer to reschedule or cancel one of them, or call handoff_to_human."
+            )
+
         free = self.clinic.free_slots(day, service, self.db.busy_intervals(day), self.now)
         if start_time not in free:
             raise ToolError("This time is not available. Call find_free_slots and offer free times.")
@@ -253,9 +276,9 @@ class ClinicTools:
 
         self.notifier.send(
             f"New booking #{appointment_id}\n"
-            f"Service: {service.name} ({service.price})\n"
+            f"Service: {escape(service.name)} ({escape(service.price)})\n"
             f"When: {start:%a %d %b %Y, %H:%M}-{end:%H:%M}\n"
-            f"Patient: {name}\nPhone: {phone_number}\n{self._client_info()}"
+            f"Patient: {escape(name)}\nPhone: {escape(phone_number)}\n{self._client_info()}"
         )
         self.crm.booking_created(self.db.get_appointment(appointment_id), service.name, service.price)
         return {
@@ -292,8 +315,8 @@ class ClinicTools:
         self.db.cancel_appointment(appointment.id)
         self.notifier.send(
             f"Booking #{appointment.id} CANCELLED by the client\n"
-            f"When: {appointment.start_at:%a %d %b %Y, %H:%M}\nPatient: {appointment.patient_name}\n"
-            f"Phone: {appointment.phone}\n{self._client_info()}"
+            f"When: {appointment.start_at:%a %d %b %Y, %H:%M}\nPatient: {escape(appointment.patient_name)}\n"
+            f"Phone: {escape(appointment.phone)}\n{self._client_info()}"
         )
         self.crm.booking_cancelled(appointment)
         return {"cancelled_appointment_id": appointment.id}
@@ -301,7 +324,7 @@ class ClinicTools:
     def handoff_to_human(self, reason: str) -> dict:
         reason = " ".join(str(reason).split())[:500]
         self.notifier.send(
-            f"Client needs a staff member\n{self._client_info()}\nReason: {reason}"
+            f"Client needs a staff member\n{self._client_info()}\nReason: {escape(reason)}"
         )
         self.crm.handoff(self.chat_id, reason)
         return {"handed_off": True}

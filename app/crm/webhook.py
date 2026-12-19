@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from .. import safe_http
 from .none import NoCRM
 
 SIGNATURE_HEADER = "X-ClinicBot-Signature"
@@ -30,4 +31,4 @@ class WebhookCRM(NoCRM):
         headers = {"Content-Type": "application/json", "X-ClinicBot-Event": event}
         if self._secret:
             headers[SIGNATURE_HEADER] = sign(body, self._secret)
-        self._http.post(self._url, content=body, headers=headers).raise_for_status()
+        safe_http.request("CRM webhook", self._http.post, self._url, content=body, headers=headers)

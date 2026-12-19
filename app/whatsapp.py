@@ -1,7 +1,7 @@
 import hmac
 from dataclasses import dataclass
 
-import httpx
+from . import safe_http
 
 
 @dataclass
@@ -51,4 +51,4 @@ class GreenApiClient:
         self._url = f"{api_url}/waInstance{instance_id}/sendMessage/{token}"
 
     def send_message(self, chat_id: str, text: str) -> None:
-        httpx.post(self._url, json={"chatId": chat_id, "message": text}, timeout=30).raise_for_status()
+        safe_http.post("GREEN-API", self._url, json={"chatId": chat_id, "message": text}, timeout=30)

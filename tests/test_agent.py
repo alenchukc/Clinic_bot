@@ -1,4 +1,4 @@
-from app.agent import FALLBACK_ANSWER, ClinicAgent
+from app.agent import ClinicAgent
 from app.llm import LLMReply
 
 from .conftest import NOW, ScriptedLLM, tool_call
@@ -49,7 +49,7 @@ def test_llm_failure_hands_off_to_human(clinic, db, notifier):
 
     db.add_message(CHAT, "assistant", "earlier reply")
     answer = make_agent(BrokenLLM(), clinic, db, notifier).reply(CHAT, "Hello")
-    assert answer == FALLBACK_ANSWER
+    assert answer == clinic.fallback_for("en")
     assert "needs a staff member" in notifier.sent[-1]
 
 
@@ -57,7 +57,7 @@ def test_endless_tool_loop_is_cut(clinic, db, notifier):
     llm = ScriptedLLM([tool_call("list_my_appointments", call_id=f"c{i}") for i in range(10)])
     db.add_message(CHAT, "assistant", "earlier reply")
     answer = make_agent(llm, clinic, db, notifier).reply(CHAT, "loop")
-    assert answer == FALLBACK_ANSWER
+    assert answer == clinic.fallback_for("en")
     assert len(llm.calls) == 5
 
 
