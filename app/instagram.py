@@ -51,9 +51,24 @@ def split_text(text: str, limit: int = MAX_BYTES) -> list[str]:
     return chunks
 
 
+DEFAULT_GRAPH_HOST = "graph.facebook.com"
+
+
+def normalize_host(host: str) -> str:
+    host = host.strip().removeprefix("https://").removeprefix("http://").strip("/")
+    return host or DEFAULT_GRAPH_HOST
+
+
 class InstagramClient:
-    def __init__(self, access_token: str, account_id: str, graph_version: str = "v23.0"):
-        self._url = f"https://graph.instagram.com/{graph_version}/{account_id}/messages"
+    def __init__(
+        self,
+        access_token: str,
+        account_id: str,
+        graph_version: str = "v23.0",
+        graph_host: str = DEFAULT_GRAPH_HOST,
+    ):
+        host = normalize_host(graph_host)
+        self._url = f"https://{host}/{graph_version}/{account_id}/messages"
         self._headers = {"Authorization": f"Bearer {access_token}"}
 
     def send_message(self, chat_id: str, text: str) -> None:

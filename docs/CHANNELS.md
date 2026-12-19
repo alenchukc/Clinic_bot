@@ -17,7 +17,7 @@
 | WhatsApp | GREEN-API, a regular WhatsApp account connected by QR code | `POST /webhook/greenapi` |
 | WhatsApp | WhatsApp Business Cloud API from Meta | `GET/POST /webhook/meta` |
 | Telegram | Telegram Bot API | `POST /webhook/telegram` |
-| Instagram Direct | Instagram API with Instagram Login | `GET/POST /webhook/instagram` |
+| Instagram Direct | Instagram API with Unified Login (Instagram Login also supported) | `GET/POST /webhook/instagram` |
 
 All channels can work at the same time. The reply goes back through the channel the message came from.
 Chat ids keep the channel: WhatsApp ids stay as they are, Telegram ones start with `tg:`,
@@ -65,15 +65,29 @@ sender's own.
 
 ## Instagram Direct
 
-1. Switch the Instagram account to a professional one (Business or Creator).
-2. Create an app at developers.facebook.com and add Instagram > API setup with Instagram login.
-3. Connect the account and request the `instagram_business_basic` and
-   `instagram_business_manage_messages` permissions.
-4. Generate an access token for the account and put it into `INSTAGRAM_ACCESS_TOKEN`,
-   and the account id into `INSTAGRAM_ACCOUNT_ID`.
-5. Copy the Instagram app secret into `INSTAGRAM_APP_SECRET` and choose any `INSTAGRAM_VERIFY_TOKEN`.
-6. In the webhook settings set the callback URL to `https://<your-domain>/webhook/instagram`,
+The bot uses Instagram API with Unified Login (Facebook Login for Business):
+a system user token and the `graph.facebook.com` host.
+
+1. Switch the Instagram account to a professional one (Business or Creator) and link it to a
+   Facebook Page in a Meta business portfolio.
+2. Create an app of type Business at developers.facebook.com and add the Instagram product
+   (API setup with Facebook login) and Webhooks.
+3. In Business Settings create a system user, give it the app, the Page and the Instagram
+   account, and generate a permanent token with `instagram_basic`,
+   `instagram_manage_messages`, `pages_manage_metadata` and `pages_show_list`.
+   Put it into `INSTAGRAM_ACCESS_TOKEN`.
+4. Put the Instagram professional account id into `INSTAGRAM_ACCOUNT_ID`.
+   Replies are sent to `POST https://<INSTAGRAM_GRAPH_HOST>/<INSTAGRAM_GRAPH_VERSION>/<INSTAGRAM_ACCOUNT_ID>/messages`
+   with the token in the `Authorization: Bearer` header.
+5. From App Settings > Basic copy the Meta app secret into `INSTAGRAM_APP_SECRET`
+   (webhook signatures are checked with it) and choose any `INSTAGRAM_VERIFY_TOKEN`.
+6. In Webhooks > Instagram set the callback URL to `https://<your-domain>/webhook/instagram`,
    the verify token to `INSTAGRAM_VERIFY_TOKEN`, and subscribe to `messages`.
+
+`INSTAGRAM_GRAPH_HOST` defaults to `graph.facebook.com`. An app that already has
+Instagram API with Instagram Login can keep using it: set `INSTAGRAM_GRAPH_HOST=graph.instagram.com`,
+put the Instagram user token into `INSTAGRAM_ACCESS_TOKEN` and the Instagram app secret
+into `INSTAGRAM_APP_SECRET`.
 
 The bot asks Instagram clients for their phone before booking.
 

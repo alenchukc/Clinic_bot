@@ -29,6 +29,7 @@ class Settings:
     instagram_app_secret: str = ""
     instagram_verify_token: str = ""
     instagram_graph_version: str = "v23.0"
+    instagram_graph_host: str = "graph.facebook.com"
 
     telegram_bot_token: str = ""
     telegram_chat_id: str = ""
@@ -74,6 +75,7 @@ def get_settings() -> Settings:
         instagram_app_secret=env("INSTAGRAM_APP_SECRET", ""),
         instagram_verify_token=env("INSTAGRAM_VERIFY_TOKEN", ""),
         instagram_graph_version=env("INSTAGRAM_GRAPH_VERSION", "v23.0"),
+        instagram_graph_host=env("INSTAGRAM_GRAPH_HOST", "graph.facebook.com"),
         telegram_bot_token=env("TELEGRAM_BOT_TOKEN", ""),
         telegram_chat_id=env("TELEGRAM_CHAT_ID", ""),
         telegram_client_bot_token=env("TELEGRAM_CLIENT_BOT_TOKEN", ""),

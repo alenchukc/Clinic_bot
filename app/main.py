@@ -70,7 +70,10 @@ def create_app(
 
     telegram_sender = telegram_sender or telegram_channel.TelegramChannelClient(settings.telegram_client_token)
     instagram_sender = instagram_sender or instagram.InstagramClient(
-        settings.instagram_access_token, settings.instagram_account_id, settings.instagram_graph_version
+        settings.instagram_access_token,
+        settings.instagram_account_id,
+        settings.instagram_graph_version,
+        settings.instagram_graph_host,
     )
     clinic = clinic or Clinic.from_file(settings.clinic_file)
 

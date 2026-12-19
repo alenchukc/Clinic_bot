@@ -3,6 +3,7 @@ import hmac
 import json
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -133,7 +134,40 @@ def test_client_sends_to_account_endpoint(monkeypatch):
 
     assert len(calls) == 3
     url, headers, body = calls[0]
-    assert url == f"https://graph.instagram.com/v23.0/{ACCOUNT_ID}/messages"
+    assert url == f"https://graph.facebook.com/v23.0/{ACCOUNT_ID}/messages"
     assert headers == {"Authorization": "Bearer token-1"}
     assert body["recipient"] == {"id": USER}
     assert all(len(c[2]["message"]["text"].encode("utf-8")) <= MAX_BYTES for c in calls)
+
+
+@pytest.mark.parametrize("host", ["graph.instagram.com", "https://graph.instagram.com/", " graph.instagram.com "])
+def test_client_supports_instagram_login_host(monkeypatch, host):
+    calls = []
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append((url, headers))
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    InstagramClient("token-2", ACCOUNT_ID, "v23.0", host).send_message(f"ig:{USER}", "hi")
+
+    assert calls == [(f"https://graph.instagram.com/v23.0/{ACCOUNT_ID}/messages", {"Authorization": "Bearer token-2"})]
+
+
+def test_empty_host_falls_back_to_facebook_graph(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        httpx, "post",
+        lambda url, **kw: calls.append(url) or httpx.Response(200, request=httpx.Request("POST", url)),
+    )
+    InstagramClient("t", ACCOUNT_ID, "v23.0", "").send_message(f"ig:{USER}", "hi")
+    assert calls == [f"https://graph.facebook.com/v23.0/{ACCOUNT_ID}/messages"]
+
+
+def test_settings_read_graph_host(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.delenv("INSTAGRAM_GRAPH_HOST", raising=False)
+    assert get_settings().instagram_graph_host == "graph.facebook.com"
+    monkeypatch.setenv("INSTAGRAM_GRAPH_HOST", "graph.instagram.com")
+    assert get_settings().instagram_graph_host == "graph.instagram.com"
