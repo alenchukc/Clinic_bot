@@ -20,6 +20,8 @@ from .notifier import TelegramNotifier
 from .whatsapp import GreenApiClient, IncomingMessage, is_authorized, parse_incoming
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+for _name in ("httpx", "httpx2"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 log = logging.getLogger("clinicbot")
 
 

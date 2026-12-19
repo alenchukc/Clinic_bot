@@ -174,3 +174,12 @@ def test_whatsapp_booking_still_uses_chat_number(clinic, db, notifier):
     assert booked["ok"]
     assert db.get_appointment(booked["appointment_id"]).phone == "+77011234567"
     assert db.get_client("77011234567@c.us") is None
+
+
+def test_http_client_info_logs_are_disabled():
+    import logging
+
+    import app.main  # noqa: F401
+
+    for name in ("httpx", "httpx2"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
