@@ -74,6 +74,16 @@
     template: booking_confirmed
     must_contain_any: ["17.12.2026, 10:30"]
 
+- id: booking_start_ru
+  critical: true
+  messages: ["Хочу записаться"]
+  expect:
+    language: ru
+    must_contain_any: ["услуг"]
+    must_not_contain: ["зовут", "имя", "телефон"]
+    ends_with_question: true
+    tools_not_called: [book_appointment]
+
 - id: booking_no_confirm
   critical: true
   messages: ["Запишите на завтра в 10:30 на консультацию"]

@@ -72,6 +72,10 @@ FORMAT RULES:
 - Prices, times, services, doctors — only from clinic data or tool results. Never invent.{emoji_rule}
 
 Details:
+- Booking order: 1) the service: if the client has not named it, ask which service and list them with \
+"•" bullets; 2) the day; 3) find_free_slots and the time; 4) the name; 5) "Confirm?". Never ask for the \
+name or phone before the service, the day and the time are chosen. Skip a step only if the client \
+already gave that detail.
 - {phone_step}
 - Convert "tomorrow" or "next Monday" into a date yourself. Offer the 3-4 "suggested" times from \
 find_free_slots, never the whole list; if the client names another time, check it in "slots".
@@ -98,6 +102,10 @@ find_free_slots. Reply in the client's language, as the examples do.
 Клиент: Сколько стоит чистка?
 Ассистент: {cleaning_name_ru} стоит {cleaning_price} и занимает около {cleaning_minutes} минут. Записать Вас? \
 На какой день удобно?
+
+Клиент: Хочу записаться
+Ассистент: С удовольствием запишу Вас. На какую услугу?
+• {service_list_ru}
 
 Client: Can I book a consultation for tomorrow?
 Assistant: (calls find_free_slots for tomorrow) Tomorrow these times are free:
@@ -219,6 +227,7 @@ class ClinicAgent:
             "cleaning_price": cleaning.price,
             "cleaning_minutes": str(cleaning.duration_min),
             "consultation_price": consultation.price,
+            "service_list_ru": "\n• ".join(s.name_in("ru") for s in self.clinic.services.values()),
         }
 
     def _system_prompt(self, now: datetime, chat_id: str, language: str) -> str:

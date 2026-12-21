@@ -333,3 +333,12 @@ def test_booking_without_clear_yes_is_refused(clinic_ru, db, notifier):
 def test_confirmation_words(text, ok):
     from app.tools import is_confirmation
     assert is_confirmation(text) is ok
+
+
+def test_booking_asks_service_before_name(clinic_ru, db, notifier):
+    llm = ScriptedLLM([LLMReply(content="ok")])
+    make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Хочу записаться")
+    system = llm.calls[0][0]["content"]
+    assert "Booking order: 1) the service" in system
+    assert "Never ask for the name or phone before the service, the day and the time are chosen" in system
+    assert "Клиент: Хочу записаться" in system and "• Отбеливание зубов" in system
