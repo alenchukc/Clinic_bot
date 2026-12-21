@@ -13,7 +13,7 @@ from .config import Settings, get_settings
 from .crm import build_crm
 from .crm.service import CRMService
 from .db import Database
-from . import instagram, meta, telegram_channel
+from . import instagram, meta, redact, telegram_channel
 from .channels import INSTAGRAM, TELEGRAM
 from .llm import OpenAICompatibleLLM
 from .notifier import TelegramNotifier
@@ -21,7 +21,7 @@ from .ratelimit import RateLimiter
 from .whatsapp import GreenApiClient, IncomingMessage, is_authorized, parse_incoming
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-for _name in ("httpx", "httpx2"):
+for _name in ("httpx", "httpcore", "openai"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 log = logging.getLogger("clinicbot")
 
@@ -63,6 +63,12 @@ def create_app(
     instagram_profile: Callable[[str], dict[str, str]] | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    redact.install([
+        settings.llm_api_key, settings.greenapi_token, settings.greenapi_webhook_token, settings.meta_access_token,
+        settings.meta_app_secret, settings.instagram_access_token, settings.instagram_app_secret,
+        settings.telegram_bot_token, settings.telegram_client_bot_token, settings.telegram_webhook_secret,
+        settings.crm_webhook_secret, settings.crm_bitrix24_webhook_url,
+    ])
     db = db or Database(settings.db_path)
     agent = agent or build_agent(settings, db)
     greenapi_sender = greenapi_sender or GreenApiClient(
