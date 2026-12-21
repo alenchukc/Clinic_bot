@@ -12,6 +12,7 @@ class Settings:
     llm_base_url: str = ""
     llm_model: str = "gpt-4o-mini"
     llm_temperature: float = 0.3
+    eval_model: str = ""
 
     greenapi_url: str = "https://api.green-api.com"
     greenapi_instance_id: str = ""
@@ -65,6 +66,7 @@ def get_settings() -> Settings:
         llm_base_url=env("LLM_BASE_URL", ""),
         llm_model=env("LLM_MODEL", "gpt-4o-mini"),
         llm_temperature=float(env("LLM_TEMPERATURE", "0.3")),
+        eval_model=env("EVAL_MODEL", ""),
         greenapi_url=env("GREENAPI_URL", "https://api.green-api.com").rstrip("/"),
         greenapi_instance_id=env("GREENAPI_INSTANCE_ID", ""),
         greenapi_token=env("GREENAPI_TOKEN", ""),
