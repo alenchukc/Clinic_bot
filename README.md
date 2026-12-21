@@ -32,6 +32,30 @@ flowchart LR
     A -->|reply| G & M & TB & IA
 ```
 
+## Response consistency
+
+The bot uses three layers to keep replies predictable.
+
+**Templates.** Critical messages are written by code, not by the model: booking confirmation, cancellation, handoff to staff, urgent cases and error fallback. Texts live in the `templates` section of the clinic file in Russian, English and Kazakh. The language follows the client's last message; short replies such as "10:30" or "yes" keep the language the client wrote in before.
+
+**Response patterns.** For everything else the system prompt defines a structure per situation: price questions, booking, "too expensive", fear of treatment, complaints, off-topic questions. Short examples in three languages show the expected style.
+
+**Checks.** Every model reply goes through `postprocess_reply()`. It removes markdown and blocks any price that is not in the clinic data. If a reply mentions an unknown price, the client gets a neutral message and staff are notified. Two more checks run in code: a booking goes through only when the client's last message is a clear yes, and a reply in the wrong language is regenerated once.
+
+### Editing templates
+
+Open `data/clinic.json` (or the file set in `CLINIC_FILE`) and edit the `templates` section. Placeholders in curly braces, such as `{service}` or `{date}`, are filled in by the bot. Restart the server after editing.
+
+### Running evals
+
+`tests/evals/dialogs.yaml` holds test dialogs: prices, booking, cancellation, urgent cases, prompt injection, language switching. Run them against the real model:
+
+```
+python scripts/run_evals.py
+```
+
+The script prints a pass/fail table and saves `evals_report.txt`. Run it after every change to the prompt or templates. It uses `EVAL_MODEL`, or `LLM_MODEL` when that is empty; nothing is sent to messengers. A full run takes about 60 model requests: on a free plan with a daily request limit, the scenarios the limit cut off are marked "not run", and the script prints the command to run them later.
+
 ## Security
 
 - The model works with the schedule and the CRM only through tools, and all arguments are checked

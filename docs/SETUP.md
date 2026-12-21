@@ -72,8 +72,7 @@ the clinic file, no code changes needed:
   "welcome_back": {"ru": "С возвращением! Чем помочь?", "en": "Welcome back! How can I help?", "kk": "..."},
   "tone": "Warm, calm and to the point, like a caring clinic receptionist.",
   "emoji": true,
-  "signature": {"ru": "Ждём Вас в «{clinic_name}»!", "en": "See you soon at {clinic_name}!", "kk": "..."},
-  "fallback": {"ru": "Извините, сейчас не получается ответить. ...", "en": "...", "kk": "..."},
+  "ask_help": {"ru": "Чем могу помочь?", "en": "How can I help?", "kk": "Немен көмектесейін?"},
   "foreign_contact": {"ru": "Пожалуйста, отправьте свой контакт кнопкой ниже ...", "en": "..."},
   "share_phone_button": {"ru": "Отправить номер телефона", "en": "Share phone number"}
 }
@@ -89,22 +88,32 @@ the clinic file, no code changes needed:
     greeting and the model's answer come in one message.
   - A client who comes back after more than 12 hours gets the short `welcome_back` text instead.
   - The greeting is saved to the chat history, so the model does not greet again.
-- The language of the greeting, `welcome_back`, `fallback` and `signature` follows the client's
+- The language of the greeting, `welcome_back` and the templates follows the client's
   message: Kazakh letters (ә, ғ, қ, ң, ө, ұ, ү, һ, і) or words such as "салем" mean `kk`, other
-  Cyrillic means `ru`, Latin letters mean `en`. A message without letters (a time, an emoji) and
+  Cyrillic means `ru`, Latin letters mean `en`. A message without letters (a time, an emoji) or a bare
+  "yes"/"да"/"ok" keeps the language of the client's earlier messages; the first such message and
   Telegram `/start` get the `default_language` text. If a language is missing, the
   `default_language` text is used, then the English one.
 - The system prompt is in English and pins the reply language to the client's latest message;
   it switches only when the client does. Service names from the clinic data are translated.
-- The prompt gives the model a conversation route (understand the request, answer from the data,
-  offer the next step, free slots, name and phone, confirm, book) and short rules with an example
-  for typical cases: price questions, "too expensive", fear of treatment, rescheduling or cancelling,
-  urgent pain, complaints and discounts, off-topic questions and requests for a person.
-  The examples are in Russian and English.
-- `tone` goes into the prompt's style rules; `emoji` allows one emoji in the booking confirmation
-  or forbids emoji altogether. The confirmation template ends with the `signature`.
-- `fallback` is sent when the LLM fails. `foreign_contact` and `share_phone_button` are the Telegram
+- The prompt has RESPONSE PATTERNS (a structure per situation: price questions, booking, "too
+  expensive", fear of treatment, rescheduling or cancelling, urgent pain, complaints and discounts,
+  off-topic questions, requests for a person) and FORMAT RULES, with short examples in Russian,
+  English and Kazakh. Prices in the examples come from the clinic file.
+- `emoji: false` forbids emoji in the model's replies; the emoji in the templates are edited in the
+  `templates` section itself.
+- `ask_help` answers an empty message. `foreign_contact` and `share_phone_button` are the Telegram
   texts for the phone request (see [Telegram for clients](CHANNELS.md#telegram-for-clients)).
+
+### Templates
+
+Booking confirmation, cancellation, handoff, urgent cases, "I'll check with the administrator" and
+the error message are written by the code from the `templates` section of the clinic file, in
+`ru`, `en` and `kk`. Placeholders: `{clinic_name}`, `{address}` and `{phone}` come from the clinic
+data, `{service}`, `{date}` and `{time}` from the booking. A placeholder the code does not know is
+left as it is and logged as a warning. Services can have `names` in other languages, used in the
+templates: `"names": {"en": "Dental X-ray", "kk": "Тіс рентгені"}`. See also
+[Response consistency](../README.md#response-consistency).
 - Every key is optional. Missing keys fall back to English defaults.
 
 ## Docker
