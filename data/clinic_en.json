@@ -19,16 +19,6 @@
     },
     "tone": "Warm, calm and to the point, like a caring clinic receptionist.",
     "emoji": true,
-    "signature": {
-      "en": "See you soon at {clinic_name}!",
-      "ru": "Ждём Вас в «{clinic_name}»!",
-      "kk": "Сізді «{clinic_name}» клиникасында күтеміз!"
-    },
-    "fallback": {
-      "en": "Sorry, I can't reply right now. A clinic administrator will message you shortly.",
-      "ru": "Извините, сейчас не получается ответить. Администратор клиники скоро Вам напишет.",
-      "kk": "Кешіріңіз, қазір жауап бере алмай тұрмын. Клиника әкімшісі жақында Сізге жазады."
-    },
     "foreign_contact": {
       "en": "Please share your own contact with the button below, or type your phone number.",
       "ru": "Пожалуйста, отправьте свой контакт кнопкой ниже или напишите номер телефона."
@@ -36,6 +26,11 @@
     "share_phone_button": {
       "en": "Share phone number",
       "ru": "Отправить номер телефона"
+    },
+    "ask_help": {
+      "en": "How can I help?",
+      "ru": "Чем могу помочь?",
+      "kk": "Немен көмектесейін?"
     }
   },
   "working_hours": {
@@ -71,35 +66,55 @@
       "name": "Consultation with a dentist",
       "price": "$15",
       "duration_min": 30,
-      "description": "Examination, treatment plan and cost estimate."
+      "description": "Examination, treatment plan and cost estimate.",
+      "names": {
+        "ru": "Консультация стоматолога",
+        "kk": "Стоматолог кеңесі"
+      }
     },
     {
       "id": "xray",
       "name": "Dental X-ray",
       "price": "$20",
       "duration_min": 30,
-      "description": "Panoramic X-ray, results the same day."
+      "description": "Panoramic X-ray, results the same day.",
+      "names": {
+        "ru": "Рентген зубов",
+        "kk": "Тіс рентгені"
+      }
     },
     {
       "id": "cleaning",
       "name": "Professional teeth cleaning",
       "price": "$60",
       "duration_min": 60,
-      "description": "Ultrasonic scaling, Air Flow and polishing."
+      "description": "Ultrasonic scaling, Air Flow and polishing.",
+      "names": {
+        "ru": "Профессиональная чистка зубов",
+        "kk": "Тісті кәсіби тазалау"
+      }
     },
     {
       "id": "filling",
       "name": "Cavity filling",
       "price": "from $50",
       "duration_min": 60,
-      "description": "Final price depends on the tooth and material; the dentist confirms it after the exam."
+      "description": "Final price depends on the tooth and material; the dentist confirms it after the exam.",
+      "names": {
+        "ru": "Лечение кариеса, пломба",
+        "kk": "Тісжегіні емдеу, пломба"
+      }
     },
     {
       "id": "whitening",
       "name": "Teeth whitening",
       "price": "$150",
       "duration_min": 90,
-      "description": "In-clinic whitening, one session."
+      "description": "In-clinic whitening, one session.",
+      "names": {
+        "ru": "Отбеливание зубов",
+        "kk": "Тісті ағарту"
+      }
     }
   ],
   "faq": [
@@ -119,5 +134,37 @@
       "q": "Toothache or emergency",
       "a": "Call the clinic phone right away; urgent patients are seen the same day when possible."
     }
-  ]
+  ],
+  "templates": {
+    "booking_confirmed": {
+      "en": "You're booked ✅\nService: {service}\nDate and time: {date}, {time}\nAddress: {address}\nIf your plans change, just message us here and we'll reschedule or cancel.",
+      "ru": "Вы записаны ✅\nУслуга: {service}\nДата и время: {date}, {time}\nАдрес: {address}\nЕсли планы изменятся, просто напишите сюда — перенесём или отменим.",
+      "kk": "Сіз жазылдыңыз ✅\nҚызмет: {service}\nКүні мен уақыты: {date}, {time}\nМекенжай: {address}\nЖоспарыңыз өзгерсе, осында жазыңыз — уақытын ауыстырамыз немесе жазылуды жоямыз."
+    },
+    "booking_cancelled": {
+      "en": "Your appointment is cancelled: {service}, {date}, {time}. If you'd like to book again, just message us here.",
+      "ru": "Запись отменена: {service}, {date}, {time}. Если захотите записаться снова, напишите сюда.",
+      "kk": "Жазылу жойылды: {service}, {date}, {time}. Қайта жазылғыңыз келсе, осында жазыңыз."
+    },
+    "handoff": {
+      "en": "Your question has been passed to our administrator — they'll reply here during working hours.",
+      "ru": "Ваш вопрос передан администратору — он ответит здесь в рабочее время.",
+      "kk": "Сұрағыңыз әкімшіге жіберілді — ол жұмыс уақытында осында жауап береді."
+    },
+    "urgent": {
+      "en": "For severe pain, swelling or bleeding, please call us: {phone}. If it's an emergency, call 103. Your message has already been passed to our administrator.",
+      "ru": "При сильной боли, отёке или кровотечении, пожалуйста, позвоните нам: {phone}. Если состояние тяжёлое — звоните 103. Ваше сообщение уже передано администратору.",
+      "kk": "Қатты ауырсыну, ісік немесе қан кету болса, бізге қоңырау шалыңыз: {phone}. Жағдай ауыр болса — 103-ке хабарласыңыз. Хабарламаңыз әкімшіге жіберілді."
+    },
+    "unknown": {
+      "en": "Let me check this with our administrator — they'll reply here.",
+      "ru": "Уточню этот вопрос у администратора — он ответит здесь.",
+      "kk": "Бұл сұрақты әкімшіден нақтылаймын — ол осында жауап береді."
+    },
+    "error": {
+      "en": "Sorry, I can't reply right now. Our administrator will message you here shortly.",
+      "ru": "Извините, сейчас не получается ответить. Администратор скоро напишет вам здесь.",
+      "kk": "Кешіріңіз, қазір жауап бере алмай тұрмын. Әкімші жақын арада осында жазады."
+    }
+  }
 }

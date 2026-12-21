@@ -1,7 +1,11 @@
 import json
+import logging
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 DAY_NAMES = {
@@ -19,11 +23,13 @@ class Service:
     price: str
     duration_min: int
     description: str = ""
+    names: dict[str, str] = field(default_factory=dict, hash=False, compare=False)
+
+    def name_in(self, language: str | None) -> str:
+        """The service name in the given language, else the name from the clinic file."""
+        return self.names.get((language or "").lower()) or self.name
 
 
-DEFAULT_FALLBACK = (
-    "Sorry, I couldn't process that right now. A clinic administrator will message you shortly."
-)
 DEFAULT_FOREIGN_CONTACT = "Please share your own contact with the button below, or type your phone number."
 DEFAULT_GREETING = (
     "Hi! This is the virtual assistant of {clinic_name} 🦷\n"
@@ -37,8 +43,7 @@ Texts = dict[str, str]
 DEFAULT_TEXTS: dict[str, Texts] = {
     "greeting": {"en": DEFAULT_GREETING},
     "welcome_back": {"en": "Welcome back! How can I help?"},
-    "fallback": {"en": DEFAULT_FALLBACK},
-    "signature": {},
+    "ask_help": {"en": "How can I help?"},
     "foreign_contact": {"en": DEFAULT_FOREIGN_CONTACT},
     "share_phone_button": {"en": "Share phone number"},
 }
@@ -79,10 +84,60 @@ class Assistant:
         return next(iter(variants.values()), "")
 
 
+# Messages the code sends itself instead of the model. A clinic file overrides them in "templates".
+DEFAULT_TEMPLATES: dict[str, Texts] = {
+    "booking_confirmed": {"en": (
+        "You're booked ✅\nService: {service}\nDate and time: {date}, {time}\nAddress: {address}\n"
+        "If your plans change, just message us here and we'll reschedule or cancel."
+    )},
+    "booking_cancelled": {"en": (
+        "Your appointment is cancelled: {service}, {date}, {time}. "
+        "If you'd like to book again, just message us here."
+    )},
+    "handoff": {"en": "Your question has been passed to our administrator — they'll reply here during working hours."},
+    "urgent": {"en": (
+        "For severe pain, swelling or bleeding, please call us: {phone}. If it's an emergency, call 103. "
+        "Your message has already been passed to our administrator."
+    )},
+    "unknown": {"en": "Let me check this with our administrator — they'll reply here."},
+    "error": {"en": "Sorry, I can't reply right now. Our administrator will message you here shortly."},
+}
+
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+DEFAULT_PHONE = "+7 700 000 00 00"
+EN_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+EN_WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+# A money amount: "70 000", "70000", "70.000" or "1 200 000". Spaces may be non-breaking.
+AMOUNT = r"\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?!\d)|\d+"
+
+
+def amount_value(raw: str) -> int:
+    return int(re.sub(r"\D", "", raw))
+
+
+def amounts_in(text: str) -> set[int]:
+    """Every number in a price string such as "от 25 000 ₸" or "$60-$80"."""
+    return {amount_value(m) for m in re.findall(AMOUNT, text)}
+
+
 def render(template: str, **values: str) -> str:
-    for key, value in values.items():
-        template = template.replace("{" + key + "}", value)
-    return template
+    """Fill {placeholders}. An unknown one is logged and left as it is, so a typo never breaks a reply."""
+    def fill(match: re.Match) -> str:
+        key = match.group(1)
+        if key in values:
+            return str(values[key])
+        log.warning("Unknown placeholder {%s} in a template", key)
+        return match.group(0)
+
+    return PLACEHOLDER.sub(fill, template)
+
+
+def format_date(day: date, language: str | None) -> str:
+    """17.12.2026 in Russian and Kazakh, "Thu, 17 Dec" in English."""
+    if language == "en":
+        return f"{EN_WEEKDAYS[day.weekday()]}, {day.day} {EN_MONTHS[day.month - 1]}"
+    return day.strftime("%d.%m.%Y")
 
 
 def overlaps(a: Interval, b: Interval) -> bool:
@@ -93,7 +148,7 @@ class Clinic:
     def __init__(self, data: dict):
         self.name: str = data["name"]
         self.address: str = data.get("address", "")
-        self.phone: str = data.get("phone", "")
+        self.phone: str = data.get("phone") or DEFAULT_PHONE
         self.step = timedelta(minutes=int(data.get("slot_step_minutes", 30)))
         self.horizon_days: int = int(data.get("booking_horizon_days", 30))
         self.max_upcoming_bookings: int = int(data.get("max_upcoming_bookings", 3))
@@ -102,6 +157,13 @@ class Clinic:
         self.services: dict[str, Service] = {
             s["id"]: Service(**s) for s in data["services"]
         }
+        language = self.assistant.default_language
+        self.templates: dict[str, Texts] = {
+            key: {**default, **_texts((data.get("templates") or {}).get(key), language)}
+            for key, default in DEFAULT_TEMPLATES.items()
+        }
+        for key, value in (data.get("templates") or {}).items():
+            self.templates.setdefault(key, _texts(value, language))
         self.hours: dict[str, tuple[time, time] | None] = {}
         for day in WEEKDAYS:
             value = data["working_hours"].get(day)
@@ -111,6 +173,30 @@ class Clinic:
 
     def text(self, key: str, language: str | None = None) -> str:
         return render(self.assistant.text(key, language), clinic_name=self.name)
+
+    def render_template(self, key: str, lang: str | None, **values: str) -> str:
+        """A message from the "templates" section in the client's language.
+
+        Falls back to the clinic's default language, then English. {clinic_name}, {address} and {phone}
+        come from the clinic data; other placeholders from values.
+        """
+        variants = self.templates.get(key)
+        if not variants:
+            raise KeyError(f"Unknown template: {key}")
+        text = next(
+            (variants[l] for l in (lang, self.assistant.default_language, "en") if l and l in variants),
+            next(iter(variants.values())),
+        )
+        return render(text, clinic_name=self.name, address=self.address, phone=self.phone, **values)
+
+    def allowed_amounts(self) -> set[int]:
+        """Every money amount that appears in the clinic data: service prices and FAQ answers."""
+        amounts: set[int] = set()
+        for s in self.services.values():
+            amounts |= amounts_in(s.price)
+        for item in self.faq:
+            amounts |= amounts_in(str(item.get("a", "")))
+        return amounts
 
     @property
     def greeting(self) -> str:
@@ -127,7 +213,7 @@ class Clinic:
         return self.text("welcome_back", language)
 
     def fallback_for(self, language: str | None) -> str:
-        return self.text("fallback", language)
+        return self.render_template("error", language)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "Clinic":
@@ -166,7 +252,9 @@ class Clinic:
             lines.append(f"- {DAY_NAMES[day]}: {value}")
         lines += ["", "Services (id | name | price | duration):"]
         for s in self.services.values():
-            lines.append(f"- {s.id} | {s.name} | {s.price} | {s.duration_min} min. {s.description}")
+            names = "; ".join(f"{lang}: {name}" for lang, name in s.names.items())
+            name = f"{s.name} ({names})" if names else s.name
+            lines.append(f"- {s.id} | {name} | {s.price} | {s.duration_min} min. {s.description}")
         if self.faq:
             lines += ["", "FAQ:"]
             lines += [f"- {item['q']}: {item['a']}" for item in self.faq]
