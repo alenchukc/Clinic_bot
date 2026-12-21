@@ -136,21 +136,21 @@ def test_fallback_follows_language(clinic_ru, db, notifier):
 
     db.add_message(CHAT, "assistant", "earlier reply")
     answer = make_agent(BrokenLLM(), clinic_ru, db, notifier).reply(CHAT, "Can I book for Friday?")
-    assert answer == "Sorry, I can't reply right now. A clinic administrator will message you shortly."
+    assert answer == "Sorry, I can't reply right now. Our administrator will message you here shortly."
 
 
-def test_signature_in_prompt_follows_language(clinic_ru, db, notifier):
+def test_prompt_tells_the_model_the_client_language(clinic_ru, db, notifier):
     llm = ScriptedLLM([LLMReply(content="ok")])
     db.add_message(CHAT, "assistant", "earlier reply")
     make_agent(llm, clinic_ru, db, notifier).reply(CHAT, "Can I book a cleaning?")
-    assert "See you soon at Дентал Плюс!" in llm.calls[0][0]["content"]
+    assert 'The client\'s language now looks like "en"' in llm.calls[0][0]["content"]
 
 
 def test_texts_fall_back_to_default_language_then_english():
-    clinic = minimal({"default_language": "ru", "welcome_back": "С возвращением!", "fallback": {"en": "Sorry"}})
+    clinic = minimal({"default_language": "ru", "welcome_back": "С возвращением!"})
     assert clinic.welcome_back_for("kk") == "С возвращением!"
     assert clinic.welcome_back_for("en") == "С возвращением!"
-    assert clinic.fallback_for("ru") == "Sorry"
+    assert clinic.fallback_for("ru") == "Sorry, I can't reply right now. Our administrator will message you here shortly."
     assert clinic.greeting_for("kk").startswith("Hi! This is the virtual assistant of Test")
 
 
@@ -161,8 +161,8 @@ def test_prompt_has_conversation_route_and_situations(clinic_ru, db, notifier):
     system = llm.calls[0][0]["content"]
     assert "Always reply in the language of the client's latest message" in system
     assert 'Never say "please call to check"' in system
-    for situation in ["Price question", "too expensive", "Fear of treatment", "Reschedule or cancel",
-                      "Acute pain", "Complaints, refunds, discounts", "Off-topic", "asks for a person"]:
+    for situation in ["Price question", "Too expensive", "Fear of treatment", "Reschedule / cancel",
+                      "Pain, swelling, bleeding", "Complaint, discount request", "Off-topic", "asks for a human"]:
         assert situation in system, situation
-    assert "list_my_appointments" in system and "handoff_to_human" in system
-    assert "usually 1-3 sentences" in system
+    assert "list_my_appointments" in system and "handoff_to_human with urgent=true" in system
+    assert "usually 1–3 sentences" in system

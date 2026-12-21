@@ -69,7 +69,7 @@ def test_second_message_has_no_greeting(clinic_ru, db, notifier):
     assert second == "Ответ два"
     assert not any("The code has already put this greeting" in m["content"]
                    for m in llm.calls[1] if m["role"] == "system")
-    assert [m["role"] for m in llm.calls[1]] == ["system", "user", "assistant", "user"]
+    assert [m["role"] for m in llm.calls[1]] == ["system", "user", "assistant", "system", "user"]
 
 
 def test_return_after_long_pause_gets_short_greeting(clinic_ru, db, notifier):
@@ -105,7 +105,7 @@ def test_system_prompt_has_clinic_and_honest_role(clinic_ru, db, notifier):
     assert "never pretend to be human and never give yourself a name" in system
     assert "assistant_name" not in system and "Айгерим" not in system
     assert "Профессиональная чистка зубов" in system and "30 000 ₸" in system
-    assert "You're booked ✅" in system and "Ждём Вас в «Дентал Плюс»!" in system
+    assert "Do NOT write the confirmation text yourself" in system
     assert "Do not ask for the phone number" in system
 
 
@@ -176,7 +176,7 @@ def test_prompt_is_english_and_pins_client_language(clinic, db, notifier):
         assert polite_form in instructions
         instructions = instructions.replace(polite_form, "")
     assert not CYRILLIC.search(instructions)
-    assert "Client: How much is a cleaning?" in examples and "Клиент: Сколько стоит чистка?" in examples
+    assert "Client: What's the weather tomorrow?" in examples and "Клиент: Сколько стоит чистка?" in examples
     assert not CYRILLIC.search(ALREADY_GREETED)
 
 

@@ -95,3 +95,10 @@ def test_free_slots_pure_function(clinic):
     service = clinic.service("whitening")
     slots = clinic.free_slots(date(2026, 12, 19), service, [], NOW)
     assert slots[0] == time(10, 0) and slots[-1] == time(14, 30)
+
+
+def test_list_my_appointments_ignores_extra_arguments(clinic, db, notifier):
+    from datetime import datetime
+    from app.tools import ClinicTools
+    tools = ClinicTools(clinic, db, notifier, "77011234567@c.us", datetime(2026, 12, 16, 10, 0))
+    assert '"ok": true' in tools.run("list_my_appointments", '{"date": "2026-12-18"}')
