@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 .idea/
 check_db.py
+*.pyc
+TASK*.md
+evals_report*.txt
